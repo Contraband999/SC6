@@ -548,7 +548,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.27</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.28</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1529,7 +1529,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://media.sharelink-1.workers.dev';
-var SC6_VERSION='2.0.27';
+var SC6_VERSION='2.0.28';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -4245,30 +4245,10 @@ function extrasFromRaw(d){
   return d.map(function(e){return typeof e==='object'&&e?e:{code:String(e),disabled:false};});
 }
 function loadOpPasswords(){
-  Promise.all([
-    fetch(devPasswordsUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}),
-    fetch(devMainDisabledUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}),
-    fetch(devAltDisabledUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null})
-  ]).then(function(res){
-    var extras=extrasFromRaw(res[0]);
-    var mainOff=res[1]===true;
-    var altOff=res[2]===true;
+  fetch(devPasswordsUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(res){
+    var extras=extrasFromRaw(res);
 
-    function builtInRow(label,off,toggleId){
-      var col=off?'#ff6b6b':'#4eff8a';
-      var btnCol=off?'rgba(78,255,138,.3)':'rgba(255,107,107,.4)';
-      return '<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07)">'
-        +'<span style="font-family:monospace;font-size:.8rem;color:'+col+';flex:1">'+esc(label)+'</span>'
-        +'<span style="font-size:.62rem;color:#555">'+label+'</span>'
-        +'<span style="font-size:.62rem;color:'+col+'">'+( off?'Disabled':'Active')+'</span>'
-        +'<button id="'+toggleId+'" style="background:none;border:1px solid '+btnCol+';border-radius:5px;color:'+(off?'#4eff8a':'#ff6b6b')+';font-size:.68rem;padding:2px 9px;cursor:pointer;font-family:Manrope,sans-serif">'+(off?'Enable':'Disable')+'</button>'
-        +'</div>';
-    }
-
-    var html='<div style="margin-bottom:8px">'
-      +builtInRow('main',mainOff,'toggleMainCode')
-      +builtInRow('alt',altOff,'toggleAltCode')
-      +'</div>';
+    var html='';
 
     if(extras.length){
       html+=extras.map(function(e,i){
@@ -4295,54 +4275,35 @@ function loadOpPasswords(){
       setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d);},6000);
     }
 
-    // Built-in toggles — write to Firebase then reload
-    var tmBtn=document.getElementById('toggleMainCode');
-    var taBtn=document.getElementById('toggleAltCode');
-    if(tmBtn){
-      tmBtn.addEventListener('click',function(){
-        var newVal=!mainOff;
-        tmBtn.disabled=true;tmBtn.textContent='…';
-        fetch(devMainDisabledUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(newVal)})
-          .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
-          .then(function(){exLog('Password '+(newVal?'disabled':'enabled'),'Main code (built-in)','operator',true);loadOpPasswords();})
-          .catch(function(e){tmBtn.disabled=false;tmBtn.textContent=mainOff?'Enable':'Disable';fbPutError(e.message);});
-      });
-    }
-    if(taBtn){
-      taBtn.addEventListener('click',function(){
-        var newVal=!altOff;
-        taBtn.disabled=true;taBtn.textContent='…';
-        fetch(devAltDisabledUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(newVal)})
-          .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
-          .then(function(){exLog('Password '+(newVal?'disabled':'enabled'),'Alt code (built-in)','operator',true);loadOpPasswords();})
-          .catch(function(e){taBtn.disabled=false;taBtn.textContent=altOff?'Enable':'Disable';fbPutError(e.message);});
-      });
-    }
-
-    // Extra — toggle disabled
+    // [v2.0.28] Toggle disabled — re-fetches fresh data before writing to prevent stale overwrites
     document.querySelectorAll('[data-pass-toggle]').forEach(function(btn){
       btn.addEventListener('click',function(){
         var idx=parseInt(btn.getAttribute('data-pass-toggle'));
-        var arr=extras.map(function(e){return{code:e.code,disabled:e.disabled,disabledReason:e.disabledReason||undefined};});
-        var targetCode=arr[idx].code;
-        var willDisable=!arr[idx].disabled;
+        var targetCode=extras[idx]?extras[idx].code:'?';
+        var willDisable=extras[idx]?!extras[idx].disabled:true;
         var reason='';
         if(willDisable){
           reason=window.prompt('Operator reason (optional — shown to the user):','');
-          if(reason===null)return; // cancelled
+          if(reason===null)return;
         }
-        arr[idx].disabled=willDisable;
-        arr[idx].disabledReason=willDisable&&reason?reason:undefined;
-        var nowDisabled=arr[idx].disabled;
         btn.disabled=true;
-        fetch(devPasswordsUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(arr)})
-          .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
-          .then(function(){exLog('Password '+(nowDisabled?'disabled':'enabled'),'Code: '+targetCode+(reason?' | Reason: '+reason:''),'operator',true);loadOpPasswords();})
-          .catch(function(e){btn.disabled=false;fbPutError(e.message);})
+        // Re-fetch fresh devPasswords before writing to avoid overwriting other changes
+        fetch(devPasswordsUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(freshData){
+          var arr=extrasFromRaw(freshData);
+          var realIdx=-1;
+          for(var i=0;i<arr.length;i++){if(arr[i].code===targetCode){realIdx=i;break;}}
+          if(realIdx<0){fbPutError('Code "'+targetCode+'" no longer exists. Refreshing…');loadOpPasswords();return;}
+          arr[realIdx].disabled=willDisable;
+          arr[realIdx].disabledReason=willDisable&&reason?reason:undefined;
+          fetch(devPasswordsUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(arr)})
+            .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+            .then(function(){exLog('Password '+(willDisable?'disabled':'enabled'),'Code: '+targetCode+(reason?' | Reason: '+reason:''),'operator',true);loadOpPasswords();})
+            .catch(function(e){btn.disabled=false;fbPutError(e.message);});
+        });
       });
     });
 
-    // Extra — erase (two-tap: first tap arms, second tap within 3s confirms)
+    // [v2.0.28] Erase — re-fetches fresh data before writing (two-tap confirm)
     document.querySelectorAll('[data-pass-rm]').forEach(function(btn){
       var armed=false,armTimer=null;
       btn.addEventListener('click',function(){
@@ -4359,14 +4320,21 @@ function loadOpPasswords(){
         }
         clearTimeout(armTimer);
         var idx=parseInt(btn.getAttribute('data-pass-rm'));
-        var arr=extras.map(function(e){return{code:e.code,disabled:e.disabled};});
-        var removedCode=arr[idx].code;
-        arr.splice(idx,1);
+        var targetCode=extras[idx]?extras[idx].code:'?';
         btn.disabled=true;
-        fetch(devPasswordsUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(arr)})
-          .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
-          .then(function(){exLog('Password deleted','Code: '+removedCode,'operator',true);loadOpPasswords();})
-          .catch(function(e){btn.disabled=false;fbPutError(e.message);});
+        // Re-fetch fresh devPasswords before writing
+        fetch(devPasswordsUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(freshData){
+          var arr=extrasFromRaw(freshData);
+          var realIdx=-1;
+          for(var i=0;i<arr.length;i++){if(arr[i].code===targetCode){realIdx=i;break;}}
+          if(realIdx<0){fbPutError('Code "'+targetCode+'" already removed. Refreshing…');loadOpPasswords();return;}
+          var removedCode=arr[realIdx].code;
+          arr.splice(realIdx,1);
+          fetch(devPasswordsUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(arr)})
+            .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+            .then(function(){exLog('Password deleted','Code: '+removedCode,'operator',true);loadOpPasswords();})
+            .catch(function(e){btn.disabled=false;fbPutError(e.message);});
+        });
       });
     });
   }); // end Promise.all
@@ -4375,6 +4343,7 @@ document.getElementById('opPassAdd').addEventListener('click',function(){
   var inp=document.getElementById('opPassNew');
   var val=inp.value.trim();
   if(!val)return;
+  // [v2.0.28] Re-fetch fresh data before adding to prevent stale overwrites
   fetch(devPasswordsUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
     var arr=extrasFromRaw(d);
     if(arr.some(function(e){return e.code===val;})){alert('Already exists.');return;}
