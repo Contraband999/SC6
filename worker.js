@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.0.27
+// SC6 Redirect Tracker Worker — v2.0.28
 // Deploy at: media.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.0.27';
+const SC6_VERSION = '2.0.28';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -249,6 +249,40 @@ export default {
         }
       } catch(e) {}
       return new Response('ok', { status: 200, headers: { 'Access-Control-Allow-Origin': '*' } });
+    }
+
+    // ── CORS preflight for admin endpoints ──
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Key', 'Access-Control-Max-Age': '86400' } });
+    }
+
+    // ── Admin Firebase proxy: POST /admin/fb ──
+    // Allows authenticated writes to Firebase from environments that can't reach it directly.
+    // Requires X-Admin-Key header matching env.ADMIN_KEY secret.
+    // Body: { "path": "_sc6/devPasswords", "method": "PUT", "data": [...] }
+    if (url.pathname === '/admin/fb' && request.method === 'POST') {
+      const adminKey = request.headers.get('X-Admin-Key');
+      if (!env.ADMIN_KEY || !adminKey || adminKey !== env.ADMIN_KEY) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+      }
+      try {
+        const body = await request.json();
+        const fbPath = body.path;
+        const fbMethod = (body.method || 'PUT').toUpperCase();
+        if (!fbPath || !['GET','PUT','PATCH','DELETE','POST'].includes(fbMethod)) {
+          return new Response(JSON.stringify({ error: 'Invalid path or method' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+        }
+        const fbUrl = `${FIREBASE}/${fbPath}.json`;
+        const fbOpts = { method: fbMethod, headers: { 'Content-Type': 'application/json' } };
+        if (body.data !== undefined && fbMethod !== 'GET' && fbMethod !== 'DELETE') {
+          fbOpts.body = JSON.stringify(body.data);
+        }
+        const fbRes = await fetch(fbUrl, fbOpts);
+        const fbData = await fbRes.text();
+        return new Response(fbData, { status: fbRes.status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+      } catch(e) {
+        return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+      }
     }
 
     if (url.pathname !== '/r') {
