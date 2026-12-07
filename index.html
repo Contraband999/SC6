@@ -555,7 +555,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.40</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.41</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1924,62 +1924,25 @@ var _execIpCache=null; // {ip,country,region} once fetched
 
 function execLogUrl(){return fbUrl('_sc6/execLog')}
 
-function _reverseGeo(lat,lon,cb){
-  fetch('https://nominatim.openstreetmap.org/reverse?lat='+lat+'&lon='+lon+'&format=json&zoom=10',{headers:{'Accept-Language':'en'}})
-    .then(function(r){return r.ok?r.json():null}).catch(function(){return null})
-    .then(function(j){
-      if(j&&j.address){
-        cb({
-          city:j.address.city||j.address.town||j.address.village||j.address.county||'?',
-          region:j.address.state||j.address.region||'',
-          country:j.address.country||'?',
-          country_code:(j.address.country_code||'?').toUpperCase(),
-          lat:lat,lon:lon
-        });
-      }else{cb(null);}
-    });
+function _parseIpwho(j){
+  return{ip:j.ip||'?',country:j.country||'?',region:j.region||'',city:j.city||'?',country_code:j.country_code||'?',lat:j.latitude||'?',lon:j.longitude||'?',isp:(j.connection&&j.connection.isp)||'?',isVpn:!!(j.security&&(j.security.proxy||j.security.tor||j.security.vpn)),src:'ipwho'};
 }
-function _ipFallback(cb){
-  fetch('https://ipapi.co/json/',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j){
-    if(j){cb({ip:j.ip||'?',country:j.country_name||'?',region:j.region||'',city:j.city||'?',country_code:j.country_code||'?',lat:j.latitude||'?',lon:j.longitude||'?',isp:j.org||'?',isVpn:!!(j.proxy||j.tor||j.hosting),src:'ip'});}
-    else{cb({ip:'?',country:'?',region:'',city:'?',country_code:'?',lat:'?',lon:'?',isp:'?',isVpn:false,src:'ip'});}
-  });
+function _parseIpapi(j){
+  return{ip:j.ip||'?',country:j.country_name||'?',region:j.region||'',city:j.city||'?',country_code:j.country_code||'?',lat:j.latitude||'?',lon:j.longitude||'?',isp:j.org||'?',isVpn:!!(j.proxy||j.tor||j.hosting),src:'ipapi'};
 }
+var _emptyGeo={ip:'?',country:'?',region:'',city:'?',country_code:'?',lat:'?',lon:'?',isp:'?',isVpn:false,src:'none'};
 function getIpInfo(cb){
   if(_execIpCache){cb(_execIpCache);return;}
-  // Try GPS first for accuracy, then enrich with IP for the IP address
-  if(navigator.geolocation){
-    navigator.geolocation.getCurrentPosition(function(pos){
-      var lat=pos.coords.latitude,lon=pos.coords.longitude;
-      // Get IP in parallel with reverse geocode
-      var geoResult=null,ipResult=null,done=false;
-      function finish(){
-        if(!geoResult||!ipResult)return;
-        if(done)return;done=true;
-        _execIpCache={
-          ip:ipResult.ip||'?',
-          country:geoResult.country||ipResult.country||'?',
-          country_code:geoResult.country_code||ipResult.country_code||'?',
-          region:geoResult.region||ipResult.region||'',
-          city:geoResult.city||ipResult.city||'?',
-          lat:lat,lon:lon,
-          isp:ipResult.isp||'?',
-          isVpn:ipResult.isVpn||false,
-          src:'gps'
-        };
-        cb(_execIpCache);
-      }
-      _reverseGeo(lat,lon,function(g){geoResult=g||{};finish();});
-      fetch('https://ipapi.co/json/',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j){
-        ipResult=j||{};finish();
+  // Primary: ipwho.is (more accurate), fallback: ipapi.co
+  fetch('https://ipwho.is/',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j){
+    if(j&&j.success!==false&&j.ip){
+      _execIpCache=_parseIpwho(j);cb(_execIpCache);
+    }else{
+      fetch('https://ipapi.co/json/',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j2){
+        _execIpCache=j2?_parseIpapi(j2):_emptyGeo;cb(_execIpCache);
       });
-    },function(){
-      // Geolocation denied — fall back to IP
-      _ipFallback(function(r){_execIpCache=r;cb(_execIpCache);});
-    },{timeout:8000,maximumAge:300000});
-  }else{
-    _ipFallback(function(r){_execIpCache=r;cb(_execIpCache);});
-  }
+    }
+  });
 }
 
 function exLog(action,detail,who,noGeo){
