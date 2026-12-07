@@ -555,7 +555,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.41</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.42</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1924,6 +1924,15 @@ var _execIpCache=null; // {ip,country,region} once fetched
 
 function execLogUrl(){return fbUrl('_sc6/execLog')}
 
+function _reverseGeo(lat,lon,cb){
+  fetch('https://nominatim.openstreetmap.org/reverse?lat='+lat+'&lon='+lon+'&format=json&zoom=10',{headers:{'Accept-Language':'en'}})
+    .then(function(r){return r.ok?r.json():null}).catch(function(){return null})
+    .then(function(j){
+      if(j&&j.address){
+        cb({city:j.address.city||j.address.town||j.address.village||j.address.county||'?',region:j.address.state||j.address.region||'',country:j.address.country||'?',country_code:(j.address.country_code||'?').toUpperCase(),lat:lat,lon:lon});
+      }else{cb(null);}
+    });
+}
 function _parseIpwho(j){
   return{ip:j.ip||'?',country:j.country||'?',region:j.region||'',city:j.city||'?',country_code:j.country_code||'?',lat:j.latitude||'?',lon:j.longitude||'?',isp:(j.connection&&j.connection.isp)||'?',isVpn:!!(j.security&&(j.security.proxy||j.security.tor||j.security.vpn)),src:'ipwho'};
 }
@@ -1931,18 +1940,36 @@ function _parseIpapi(j){
   return{ip:j.ip||'?',country:j.country_name||'?',region:j.region||'',city:j.city||'?',country_code:j.country_code||'?',lat:j.latitude||'?',lon:j.longitude||'?',isp:j.org||'?',isVpn:!!(j.proxy||j.tor||j.hosting),src:'ipapi'};
 }
 var _emptyGeo={ip:'?',country:'?',region:'',city:'?',country_code:'?',lat:'?',lon:'?',isp:'?',isVpn:false,src:'none'};
+function _ipLookup(cb){
+  // Primary: ipwho.is, fallback: ipapi.co
+  fetch('https://ipwho.is/',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j){
+    if(j&&j.success!==false&&j.ip){cb(_parseIpwho(j));}
+    else{fetch('https://ipapi.co/json/',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j2){cb(j2?_parseIpapi(j2):_emptyGeo);});}
+  });
+}
 function getIpInfo(cb){
   if(_execIpCache){cb(_execIpCache);return;}
-  // Primary: ipwho.is (more accurate), fallback: ipapi.co
-  fetch('https://ipwho.is/',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j){
-    if(j&&j.success!==false&&j.ip){
-      _execIpCache=_parseIpwho(j);cb(_execIpCache);
-    }else{
-      fetch('https://ipapi.co/json/',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j2){
-        _execIpCache=j2?_parseIpapi(j2):_emptyGeo;cb(_execIpCache);
-      });
-    }
-  });
+  // 1) Check if GPS permission already granted (no popup) → use GPS + Nominatim for accuracy
+  // 2) Otherwise fall back to IP providers
+  var useIp=function(){_ipLookup(function(r){_execIpCache=r;cb(_execIpCache);});};
+  if(navigator.permissions&&navigator.permissions.query){
+    navigator.permissions.query({name:'geolocation'}).then(function(perm){
+      if(perm.state==='granted'&&navigator.geolocation){
+        // GPS already allowed — use it silently, no popup
+        navigator.geolocation.getCurrentPosition(function(pos){
+          var lat=pos.coords.latitude,lon=pos.coords.longitude;
+          var geoResult=null,ipResult=null,done=false;
+          function finish(){
+            if(!geoResult||!ipResult)return;if(done)return;done=true;
+            _execIpCache={ip:ipResult.ip||'?',country:geoResult.country||ipResult.country||'?',country_code:geoResult.country_code||ipResult.country_code||'?',region:geoResult.region||ipResult.region||'',city:geoResult.city||ipResult.city||'?',lat:lat,lon:lon,isp:ipResult.isp||'?',isVpn:ipResult.isVpn||false,src:'gps'};
+            cb(_execIpCache);
+          }
+          _reverseGeo(lat,lon,function(g){geoResult=g||{};finish();});
+          _ipLookup(function(r){ipResult=r;finish();});
+        },function(){useIp();},{timeout:8000,maximumAge:300000});
+      }else{useIp();}
+    }).catch(function(){useIp();});
+  }else{useIp();}
 }
 
 function exLog(action,detail,who,noGeo){
@@ -2000,8 +2027,11 @@ function renderExLog(){
   if(!ul)return;
   fetch(execLogUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(data){
     if(_execLogPaused)return;
-    // Data may be an object (keyed by push IDs) or legacy array — normalise to array
-    var arr=Array.isArray(data)?data:(data&&typeof data==='object'?Object.values(data):[]);
+    // Data may be an object (keyed by push IDs) or legacy array — normalise to array, preserve keys
+    var arr;
+    if(Array.isArray(data)){arr=data.map(function(v,i){v._fbKey=String(i);return v;});}
+    else if(data&&typeof data==='object'){arr=Object.keys(data).map(function(k){var v=data[k];v._fbKey=k;return v;});}
+    else{arr=[];}
     arr.sort(function(a,b){return (a.t||'').localeCompare(b.t||'');});
     var totalCount=arr.length;
     var status=document.getElementById('execLogStatus');
@@ -2060,6 +2090,7 @@ function renderExLog(){
         +'<span style="color:'+whoColor+';font-weight:700;min-width:52px;text-transform:uppercase;font-size:.62rem;cursor:pointer" title="Filter by this actor" data-exec-who-filter="'+esc(whoKey)+'">'+esc(whoLabel)+'</span>'
         +'<span style="color:'+actionColor+';flex:1;word-break:break-word">'+esc(e.action||'?')+'</span>'
         +'<button title="Copy" onclick="(function(b,s){navigator.clipboard.writeText(s).then(function(){b.textContent=\'✓\';setTimeout(function(){b.textContent=\'⎘\';},1200)}).catch(function(){});})(this,'+JSON.stringify(copyData)+')" style="background:none;border:1px solid rgba(255,255,255,.12);border-radius:3px;color:#666;font-size:.62rem;padding:0 5px;cursor:pointer;line-height:1.6;font-family:Manrope,sans-serif;flex-shrink:0">⎘</button>'
+        +'<button title="Delete entry" data-exec-del="'+esc(e._fbKey||'')+'" style="background:none;border:1px solid rgba(255,80,80,.2);border-radius:3px;color:#ff4444;font-size:.62rem;padding:0 5px;cursor:pointer;line-height:1.6;font-family:Manrope,sans-serif;flex-shrink:0;opacity:.5" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.5">✕</button>'
         +'<span style="color:#444;white-space:nowrap;font-size:.62rem;cursor:default" title="'+esc(ts)+'">'+(relTs?esc(relTs):esc(ts))+'</span>'
         +'</div>'
         +(e.detail?'<div style="color:#888;font-size:.65rem;padding-left:60px;margin-top:1px;word-break:break-all">'+esc(e.detail)+'</div>':'')
@@ -3734,9 +3765,21 @@ document.querySelectorAll('.exec-filter-time').forEach(function(btn){
   });
 });
 
+// ── Exec log delete individual entry ──
+document.getElementById('execLogList').addEventListener('click',function(e){
+  var btn=e.target.closest?e.target.closest('[data-exec-del]'):null;
+  if(!btn)return;
+  var key=btn.getAttribute('data-exec-del');
+  if(!key)return;
+  btn.textContent='…';btn.style.pointerEvents='none';
+  fetch(FIREBASE_BASE+'_sc6/execLog/'+encodeURIComponent(key)+'.json',{method:'DELETE'})
+    .then(function(){var li=btn.closest('li');if(li)li.style.opacity='.2';setTimeout(renderExLog,600);})
+    .catch(function(){btn.textContent='✕';btn.style.pointerEvents='';alert('Delete failed');});
+});
 // ── Exec log who-filter via click on who label ──
 document.getElementById('execLogList').addEventListener('click',function(e){
   var el=e.target;
+  if(el.hasAttribute&&el.hasAttribute('data-exec-del'))return;
   var who=el.getAttribute&&el.getAttribute('data-exec-who-filter');
   if(!who)return;
   // Toggle: if already filtering by this, reset to all
