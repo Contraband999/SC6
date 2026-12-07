@@ -555,7 +555,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.47</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.48</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -635,11 +635,6 @@ ul.devlist li:hover{
     <span id="devStatRedirLinks" class="stat-chip stat-chip-redir">— redirect links</span>
     <span id="devStatRedirHits" class="stat-chip stat-chip-redir">— redirect hits</span>
     <span id="devStatArchived" class="stat-chip stat-chip-archive" title="View your archives" onclick="(function(){var p=document.getElementById('devArchivesPanel');var b=document.getElementById('devArchivesBody');if(p&&p.style.display==='none'){p.style.display='';if(b)b.style.display='';}p&&p.scrollIntoView({behavior:'smooth',block:'start'});})()">— archived</span>
-  </div>
-  <!-- GPS location enable button -->
-  <div id="devGpsBar" style="margin-bottom:8px;display:flex;align-items:center;gap:8px">
-    <button id="devGpsEnableBtn" onclick="(function(btn){btn.textContent='Requesting…';btn.style.pointerEvents='none';navigator.geolocation.getCurrentPosition(function(pos){btn.textContent='✓ GPS enabled — accurate location active';btn.style.background='rgba(58,158,130,.15)';btn.style.borderColor='rgba(58,158,130,.5)';btn.style.color='#3a9e82';window._execIpCache=null;},function(err){btn.textContent='✗ GPS denied — using IP fallback';btn.style.color='#ff4444';btn.style.pointerEvents='';},{enableHighAccuracy:true,timeout:15000,maximumAge:0});})(this)" style="flex:1;background:rgba(0,150,255,.08);border:1px solid rgba(0,150,255,.3);border-radius:8px;padding:6px 10px;font-size:.62rem;font-weight:700;color:#4fc3f7;cursor:pointer;font-family:Manrope,sans-serif;letter-spacing:.04em;transition:all .2s;text-align:left">📍 Enable Accurate GPS Location</button>
-    <span style="font-size:.55rem;color:#555;max-width:140px;line-height:1.3">Click once per browser to allow GPS. After that, all logs use precise location automatically.</span>
   </div>
   <!-- Keyboard shortcut tooltip -->
   <div id="devKbdHintPanel" style="display:none;margin-top:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:10px 13px;box-shadow:0 2px 12px rgba(0,0,0,.35)">
@@ -2901,15 +2896,6 @@ function openDev(whichCode){
   var codeDisplay=_currentDevCode+(nick?' ('+nick+')':'');
   document.getElementById('devGate').style.display='none';
   document.getElementById('devContent').style.display='';
-  // Check GPS permission status and update button
-  (function(){var btn=document.getElementById('devGpsEnableBtn');if(!btn)return;
-    if(navigator.permissions&&navigator.permissions.query){
-      navigator.permissions.query({name:'geolocation'}).then(function(p){
-        if(p.state==='granted'){btn.textContent='✓ GPS active — accurate location enabled';btn.style.background='rgba(58,158,130,.15)';btn.style.borderColor='rgba(58,158,130,.5)';btn.style.color='#3a9e82';}
-        else if(p.state==='denied'){btn.textContent='✗ GPS blocked — using IP triangulation';btn.style.color='#ff4444';}
-      }).catch(function(){});
-    }
-  })();
   exLog('Dev panel opened','Code: '+codeDisplay,'dev '+_currentDevCode);
   fireGlobalAlerts('dev_panel_opened',_currentDevCode,'Dev panel opened — Code: '+codeDisplay,'');
   _devSessionStats={hits:0,tracker:0,msgs:0,links:0};
