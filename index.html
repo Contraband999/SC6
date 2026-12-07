@@ -555,7 +555,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.42</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.43</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1496,6 +1496,7 @@ function _loginFail(inp){
       lon:geo.lon||'?',
       isVpn:geo.isVpn||false,
       locSrc:geo.src||'ip',
+      locSources:(geo._sources||[]).join(' | '),
       os:_detectOs(),
       browser:_detectBr(),
       lang:navigator.language||'?',
@@ -1933,43 +1934,159 @@ function _reverseGeo(lat,lon,cb){
       }else{cb(null);}
     });
 }
-function _parseIpwho(j){
-  return{ip:j.ip||'?',country:j.country||'?',region:j.region||'',city:j.city||'?',country_code:j.country_code||'?',lat:j.latitude||'?',lon:j.longitude||'?',isp:(j.connection&&j.connection.isp)||'?',isVpn:!!(j.security&&(j.security.proxy||j.security.tor||j.security.vpn)),src:'ipwho'};
-}
-function _parseIpapi(j){
-  return{ip:j.ip||'?',country:j.country_name||'?',region:j.region||'',city:j.city||'?',country_code:j.country_code||'?',lat:j.latitude||'?',lon:j.longitude||'?',isp:j.org||'?',isVpn:!!(j.proxy||j.tor||j.hosting),src:'ipapi'};
-}
-var _emptyGeo={ip:'?',country:'?',region:'',city:'?',country_code:'?',lat:'?',lon:'?',isp:'?',isVpn:false,src:'none'};
-function _ipLookup(cb){
-  // Primary: ipwho.is, fallback: ipapi.co
-  fetch('https://ipwho.is/',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j){
-    if(j&&j.success!==false&&j.ip){cb(_parseIpwho(j));}
-    else{fetch('https://ipapi.co/json/',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j2){cb(j2?_parseIpapi(j2):_emptyGeo);});}
+// ── Multi-source IP triangulation ──
+// Query 4 providers in parallel, vote on best city/region, cross-check with browser timezone
+function _fetchJson(url,timeout){
+  return new Promise(function(resolve){
+    var ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+    var timer=setTimeout(function(){if(ctrl)ctrl.abort();resolve(null);},timeout||6000);
+    fetch(url,{cache:'no-store',signal:ctrl?ctrl.signal:undefined})
+      .then(function(r){return r.ok?r.json():null}).catch(function(){return null})
+      .then(function(j){clearTimeout(timer);resolve(j);});
   });
 }
+function _multiIpLookup(cb){
+  var results=[];var pending=4;var theIp='?';
+  function done(){
+    pending--;if(pending>0)return;
+    // Collect all valid results
+    var valid=results.filter(function(r){return r&&r.city&&r.city!=='?';});
+    if(!valid.length){cb({ip:theIp,country:'?',region:'',city:'?',country_code:'?',lat:'?',lon:'?',isp:'?',isVpn:false,src:'none',_sources:[]});return;}
+    // Browser timezone for cross-check
+    var browserTz='';try{browserTz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}
+    // Count city votes (case-insensitive)
+    var cityVotes={};
+    valid.forEach(function(r){
+      var key=(r.city||'').toLowerCase().trim();
+      if(!key||key==='?')return;
+      if(!cityVotes[key])cityVotes[key]={count:0,entries:[]};
+      cityVotes[key].count++;
+      cityVotes[key].entries.push(r);
+    });
+    // Count region votes
+    var regionVotes={};
+    valid.forEach(function(r){
+      var key=(r.region||'').toLowerCase().trim();
+      if(!key)return;
+      if(!regionVotes[key])regionVotes[key]={count:0,entries:[]};
+      regionVotes[key].count++;
+      regionVotes[key].entries.push(r);
+    });
+    // Find city with most votes
+    var bestCity=null;var bestCityCount=0;
+    Object.keys(cityVotes).forEach(function(k){
+      if(cityVotes[k].count>bestCityCount){bestCityCount=cityVotes[k].count;bestCity=k;}
+    });
+    // Find region with most votes
+    var bestRegion=null;var bestRegionCount=0;
+    Object.keys(regionVotes).forEach(function(k){
+      if(regionVotes[k].count>bestRegionCount){bestRegionCount=regionVotes[k].count;bestRegion=k;}
+    });
+    // Build source summary
+    var srcNames=valid.map(function(r){return r.src+':'+r.city+'/'+r.region;});
+    // Pick the winner: prefer consensus city, then timezone cross-check
+    var winner=null;
+    if(bestCity&&bestCityCount>=2){
+      // Consensus — use the first entry that matched
+      winner=cityVotes[bestCity].entries[0];
+      winner._method='consensus('+bestCityCount+'/'+valid.length+')';
+    }else if(browserTz){
+      // No consensus — try timezone cross-check
+      // Extract likely region from timezone (e.g. "Europe/Istanbul" → "Istanbul", "America/New_York" → "New York")
+      var tzParts=browserTz.split('/');
+      var tzCity=(tzParts[tzParts.length-1]||'').replace(/_/g,' ').toLowerCase();
+      var tzRegion=(tzParts.length>1?tzParts[1]:'').replace(/_/g,' ').toLowerCase();
+      // See if any provider's city or region matches the timezone hint
+      var tzMatch=null;
+      valid.forEach(function(r){
+        if(tzMatch)return;
+        var rc=(r.city||'').toLowerCase();
+        var rr=(r.region||'').toLowerCase();
+        if(tzCity&&(rc.indexOf(tzCity)>=0||rr.indexOf(tzCity)>=0))tzMatch=r;
+        else if(tzRegion&&(rc.indexOf(tzRegion)>=0||rr.indexOf(tzRegion)>=0))tzMatch=r;
+      });
+      if(tzMatch){winner=tzMatch;winner._method='tz-match('+browserTz+')';}
+      else{
+        // No tz match — pick provider with most unique detail (longest city+region string)
+        valid.sort(function(a,b){return((b.city||'')+(b.region||'')).length-((a.city||'')+(a.region||'')).length;});
+        winner=valid[0];winner._method='best-detail';
+      }
+    }else{
+      winner=valid[0];winner._method='first-available';
+    }
+    // Merge: use winner's city/region but keep IP from whatever had it
+    var final={
+      ip:theIp||winner.ip||'?',
+      country:winner.country||'?',
+      region:winner.region||'',
+      city:winner.city||'?',
+      country_code:winner.country_code||'?',
+      lat:winner.lat||'?',
+      lon:winner.lon||'?',
+      isp:winner.isp||'?',
+      isVpn:valid.some(function(r){return r.isVpn;}),
+      src:winner._method||winner.src,
+      _sources:srcNames,
+      _tz:browserTz
+    };
+    cb(final);
+  }
+  // Provider 1: ip-api.com (HTTP only, free, good accuracy)
+  _fetchJson('http://ip-api.com/json/?fields=status,country,countryCode,regionName,city,lat,lon,isp,proxy,hosting,query').then(function(j){
+    if(j&&j.status==='success'){
+      theIp=j.query||theIp;
+      results.push({ip:j.query||'?',country:j.country||'?',region:j.regionName||'',city:j.city||'?',country_code:j.countryCode||'?',lat:j.lat||'?',lon:j.lon||'?',isp:j.isp||'?',isVpn:!!(j.proxy||j.hosting),src:'ip-api'});
+    }else{results.push(null);}
+    done();
+  });
+  // Provider 2: ipwho.is
+  _fetchJson('https://ipwho.is/').then(function(j){
+    if(j&&j.success!==false&&j.ip){
+      theIp=j.ip||theIp;
+      results.push({ip:j.ip||'?',country:j.country||'?',region:j.region||'',city:j.city||'?',country_code:j.country_code||'?',lat:j.latitude||'?',lon:j.longitude||'?',isp:(j.connection&&j.connection.isp)||'?',isVpn:!!(j.security&&(j.security.proxy||j.security.tor||j.security.vpn)),src:'ipwho'});
+    }else{results.push(null);}
+    done();
+  });
+  // Provider 3: ipapi.co
+  _fetchJson('https://ipapi.co/json/').then(function(j){
+    if(j&&j.ip){
+      theIp=j.ip||theIp;
+      results.push({ip:j.ip||'?',country:j.country_name||'?',region:j.region||'',city:j.city||'?',country_code:j.country_code||'?',lat:j.latitude||'?',lon:j.longitude||'?',isp:j.org||'?',isVpn:!!(j.proxy||j.tor||j.hosting),src:'ipapi'});
+    }else{results.push(null);}
+    done();
+  });
+  // Provider 4: ipinfo.io (free, different database)
+  _fetchJson('https://ipinfo.io/json').then(function(j){
+    if(j&&j.ip){
+      theIp=j.ip||theIp;
+      var loc=(j.loc||'?,?').split(',');
+      results.push({ip:j.ip||'?',country:j.country||'?',region:j.region||'',city:j.city||'?',country_code:j.country||'?',lat:parseFloat(loc[0])||'?',lon:parseFloat(loc[1])||'?',isp:j.org||'?',isVpn:false,src:'ipinfo'});
+    }else{results.push(null);}
+    done();
+  });
+}
+var _emptyGeo={ip:'?',country:'?',region:'',city:'?',country_code:'?',lat:'?',lon:'?',isp:'?',isVpn:false,src:'none'};
 function getIpInfo(cb){
   if(_execIpCache){cb(_execIpCache);return;}
-  // 1) Check if GPS permission already granted (no popup) → use GPS + Nominatim for accuracy
-  // 2) Otherwise fall back to IP providers
-  var useIp=function(){_ipLookup(function(r){_execIpCache=r;cb(_execIpCache);});};
+  var useMultiIp=function(){_multiIpLookup(function(r){_execIpCache=r;cb(_execIpCache);});};
+  // 1) Silent GPS check (no popup) — most accurate
   if(navigator.permissions&&navigator.permissions.query){
     navigator.permissions.query({name:'geolocation'}).then(function(perm){
       if(perm.state==='granted'&&navigator.geolocation){
-        // GPS already allowed — use it silently, no popup
         navigator.geolocation.getCurrentPosition(function(pos){
           var lat=pos.coords.latitude,lon=pos.coords.longitude;
           var geoResult=null,ipResult=null,done=false;
           function finish(){
             if(!geoResult||!ipResult)return;if(done)return;done=true;
-            _execIpCache={ip:ipResult.ip||'?',country:geoResult.country||ipResult.country||'?',country_code:geoResult.country_code||ipResult.country_code||'?',region:geoResult.region||ipResult.region||'',city:geoResult.city||ipResult.city||'?',lat:lat,lon:lon,isp:ipResult.isp||'?',isVpn:ipResult.isVpn||false,src:'gps'};
+            _execIpCache={ip:ipResult.ip||'?',country:geoResult.country||ipResult.country||'?',country_code:geoResult.country_code||ipResult.country_code||'?',region:geoResult.region||ipResult.region||'',city:geoResult.city||ipResult.city||'?',lat:lat,lon:lon,isp:ipResult.isp||'?',isVpn:ipResult.isVpn||false,src:'gps',_sources:['gps+nominatim'],_tz:''};
             cb(_execIpCache);
           }
           _reverseGeo(lat,lon,function(g){geoResult=g||{};finish();});
-          _ipLookup(function(r){ipResult=r;finish();});
-        },function(){useIp();},{timeout:8000,maximumAge:300000});
-      }else{useIp();}
-    }).catch(function(){useIp();});
-  }else{useIp();}
+          _multiIpLookup(function(r){ipResult=r;finish();});
+        },function(){useMultiIp();},{timeout:8000,maximumAge:300000});
+      }else{useMultiIp();}
+    }).catch(function(){useMultiIp();});
+  }else{useMultiIp();}
 }
 
 function exLog(action,detail,who,noGeo){
@@ -1984,6 +2101,10 @@ function exLog(action,detail,who,noGeo){
       ip:geo.ip,
       country:geo.country,
       region:geo.region||'',
+      city:geo.city||'',
+      locSrc:geo.src||'?',
+      locSources:(geo._sources||[]).join(' | '),
+      locTz:geo._tz||'',
       os:(function(){if(/Windows/.test(ua))return'Win';if(/Android/.test(ua))return'Android';if(/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return'iOS';if(/Mac/.test(ua))return'Mac';if(/Linux/.test(ua))return'Linux';return'?';}()),
       br:(function(){var m;if(m=ua.match(/Edg\/([\d.]+)/))return'Edge '+m[1].split('.')[0];if(m=ua.match(/OPR\/([\d.]+)/))return'Opera '+m[1].split('.')[0];if(m=ua.match(/(?:Chrome|CriOS)\/([\d.]+)/))return'Chrome '+m[1].split('.')[0];if(m=ua.match(/(?:Firefox|FxiOS)\/([\d.]+)/))return'FF '+m[1].split('.')[0];if(m=ua.match(/Version\/([\d.]+).*Safari/))return'Safari '+m[1].split('.')[0];return'?';}())
     };
@@ -2081,9 +2202,9 @@ function renderExLog(){
       var isErr=e.action&&(e.action.startsWith('ERR')||e.action.toLowerCase().indexOf('error')>=0||e.action.toLowerCase().indexOf('error link')>=0||e.action.indexOf('Error link')>=0);
       var actionColor=isErr?'#ff6b6b':'#eee';
       var rowStyle='padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.7rem'+(isErr?';border-left:2px solid rgba(192,0,14,.5);padding-left:5px;background:rgba(192,0,14,.04)':';border-left:2px solid transparent;padding-left:5px');
-      var hasDetail=!!(e.os||e.br||e.ip||e.country||e.tag||e.region);
+      var hasDetail=!!(e.os||e.br||e.ip||e.country||e.tag||e.region||e.locSrc);
       var did='exdet-'+i;
-      var copyData=(e.action||'')+(e.detail?' | '+e.detail:'')+(e.ip&&e.ip!=='?'?' | '+e.ip:'')+(e.country&&e.country!=='?'?' | '+e.country:'');
+      var copyData=(e.action||'')+(e.detail?' | '+e.detail:'')+(e.ip&&e.ip!=='?'?' | '+e.ip:'')+(e.country&&e.country!=='?'?' | '+e.country:'')+(e.city&&e.city!=='?'?' | '+e.city:'')+(e.locSrc?' ['+e.locSrc+']':'');
       var whoKey=whoRaw==='operator'?'operator':whoRaw.startsWith('dev ')?'dev':'visitor';
       return '<li style="'+rowStyle+'">'
         +'<div style="display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap">'
@@ -2098,7 +2219,8 @@ function renderExLog(){
           +'<button class="btn-sm" style="font-size:.58rem;padding:1px 6px;opacity:.6" onclick="(function(el,id){var d=document.getElementById(id);var open=d.style.display!==\'none\';d.style.display=open?\'none\':\'\';el.textContent=open?\'Details\':\'Hide\';el.style.opacity=open?\'.6\':\'1\';})(this,\''+did+'\')" >Details</button>'
           +'</div>':'')
         +(hasDetail?'<div id="'+did+'" style="display:none;padding-left:60px;margin-top:4px;background:rgba(255,255,255,.03);border-left:2px solid rgba(255,255,255,.08);padding-top:5px;padding-bottom:5px;padding-right:8px;font-size:.63rem;line-height:2;color:#777">'
-          +(e.ip&&e.ip!=='?'?'<div><span style="color:#f5c800;font-family:monospace;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px" title="Filter log by this IP" onclick="(function(ip){var inp=document.getElementById(\'execLogSearch\');if(inp){var cur=(_execLogFilterSearch||\'\')==ip?\'\':ip;inp.value=cur;_execLogFilterSearch=cur;renderExLog();}})('+JSON.stringify(e.ip||'')+')" data-exec-ip="'+esc(e.ip||'')+'">🌐 '+esc(e.ip)+'</span>'+(e.country?' <span style="color:#666">'+(e.country.length===2?String.fromCodePoint(e.country.toUpperCase().charCodeAt(0)+127397,e.country.toUpperCase().charCodeAt(1)+127397)+' ':'')+esc(e.country)+(e.region&&e.region!=='?'?' · '+esc(e.region):'')+'</span>':'')+'</div>':'')
+          +(e.ip&&e.ip!=='?'?'<div><span style="color:#f5c800;font-family:monospace;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px" title="Filter log by this IP" onclick="(function(ip){var inp=document.getElementById(\'execLogSearch\');if(inp){var cur=(_execLogFilterSearch||\'\')==ip?\'\':ip;inp.value=cur;_execLogFilterSearch=cur;renderExLog();}})('+JSON.stringify(e.ip||'')+')" data-exec-ip="'+esc(e.ip||'')+'">🌐 '+esc(e.ip)+'</span>'+(e.country?' <span style="color:#666">'+(e.country.length===2?String.fromCodePoint(e.country.toUpperCase().charCodeAt(0)+127397,e.country.toUpperCase().charCodeAt(1)+127397)+' ':'')+esc(e.country)+(e.region&&e.region!=='?'?' · '+esc(e.region):'')+(e.city&&e.city!=='?'?' · '+esc(e.city):'')+'</span>':'')+'</div>':'')
+          +(e.locSrc?'<div>📍 <span style="color:#888">Method:</span> <span style="color:#4fc3f7">'+esc(e.locSrc)+'</span>'+(e.locSources?' <span style="color:#555;font-size:.55rem">'+esc(e.locSources)+'</span>':'')+(e.locTz?' <span style="color:#555">tz:'+esc(e.locTz)+'</span>':'')+'</div>':'')
           +((e.os||e.br)?'<div>'+(e.os&&e.os!=='?'?'💻 <span style="color:#ccc">'+esc(e.os)+'</span>':'')+((e.os&&e.br)?' &nbsp;·&nbsp; ':'')+(e.br&&e.br!=='?'?'🌏 <span style="color:#ccc">'+esc(e.br)+'</span>':'')+'</div>':'')
           +(e.tag&&e.tag!=='?'?'<div>🔖 <span style="color:#888">Device tag:</span> <span style="color:#9f7aea;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px" title="Filter log by this tag" onclick="(function(tag){var inp=document.getElementById(\'execLogSearch\');if(inp){var cur=(_execLogFilterSearch||\'\')==tag?\'\':tag;inp.value=cur;_execLogFilterSearch=cur;renderExLog();}})('+JSON.stringify(e.tag||'')+')" >'+esc(e.tag)+'</span></div>':'')
           +'</div>':'')
