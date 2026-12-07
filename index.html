@@ -37,17 +37,17 @@ body::before{
     linear-gradient(rgba(192,0,14,.03) 1px,transparent 1px),
     linear-gradient(90deg,rgba(192,0,14,.03) 1px,transparent 1px);
   background-size:40px 40px;
-  mask-image:radial-gradient(ellipse 80% 80% at 50% 50%,black 40%,transparent 100%)
+  mask-image:radial-gradient(ellipse 80% 80% at 50% 50%,black 40%,transparent 100%);
+  transform:translateZ(0)
 }
-/* Ambient red glow — bottom center */
+/* Ambient red glow — bottom center (no blur filter for perf) */
 body::after{
   content:'';
-  position:fixed;bottom:-80px;left:50%;transform:translateX(-50%);
-  width:60vw;height:200px;z-index:0;pointer-events:none;
-  background:radial-gradient(ellipse at center bottom,rgba(192,0,14,.18) 0%,transparent 70%);
-  filter:blur(20px)
+  position:fixed;bottom:-80px;left:50%;transform:translateX(-50%) translateZ(0);
+  width:80vw;height:280px;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse at center bottom,rgba(192,0,14,.12) 0%,rgba(192,0,14,.06) 30%,transparent 70%)
 }
-/* Scanline overlay */
+/* Scanline overlay — GPU composited */
 #scanlines{
   position:fixed;inset:0;z-index:1;pointer-events:none;
   background:repeating-linear-gradient(
@@ -55,9 +55,11 @@ body::after{
     transparent,transparent 2px,
     rgba(0,0,0,.03) 2px,rgba(0,0,0,.03) 4px
   );
+  background-size:100% 400px;
+  will-change:transform;
   animation:scanmove 12s linear infinite
 }
-@keyframes scanmove{0%{background-position:0 0}100%{background-position:0 400px}}
+@keyframes scanmove{0%{transform:translateY(0)}100%{transform:translateY(400px)}}
 /* All content sits above overlays */
 #home,#devView,#opView,.modal{position:relative;z-index:2}
 
@@ -136,8 +138,8 @@ input.shake{animation:quake .25s ease 2}
 /* ── Triangle animations ── */
 @keyframes tri-enter{0%{opacity:0;transform:scale(.7) translateY(16px)}100%{opacity:1;transform:scale(1) translateY(0)}}
 @keyframes tri-pulse{
-  0%,100%{filter:drop-shadow(0 0 3px rgba(192,0,14,.5)) drop-shadow(0 0 10px rgba(192,0,14,.3)) drop-shadow(0 0 24px rgba(192,0,14,.12))}
-  50%{filter:drop-shadow(0 0 16px rgba(192,0,14,.9)) drop-shadow(0 0 32px rgba(192,0,14,.5)) drop-shadow(0 0 60px rgba(192,0,14,.2))}
+  0%,100%{opacity:.85}
+  50%{opacity:1}
 }
 @keyframes tri-flicker{
   0%,19%,21%,23%,100%{opacity:1}
@@ -166,6 +168,7 @@ input.shake{animation:quake .25s ease 2}
   position:absolute;left:0;right:0;height:1px;
   background:linear-gradient(90deg,transparent 0%,rgba(192,0,14,.4) 30%,rgba(220,0,20,.7) 50%,rgba(192,0,14,.4) 70%,transparent 100%);
   box-shadow:0 0 8px rgba(192,0,14,.5);pointer-events:none;
+  will-change:top,opacity;
   animation:scanbeam 4s ease-in-out 1.5s infinite
 }
 
@@ -262,10 +265,11 @@ section .sec-body{padding:14px 16px}
 .tri-static::before{
   content:'';position:absolute;inset:-50px;border-radius:50%;
   background:radial-gradient(ellipse at center,rgba(192,0,14,.22) 0%,rgba(60,0,8,.08) 50%,transparent 75%);
-  pointer-events:none;animation:triglowpulse 3.5s ease-in-out 1s infinite
+  pointer-events:none;animation:triglowpulse 3.5s ease-in-out 1s infinite;
+  will-change:opacity
 }
 @keyframes triglowpulse{0%,100%{opacity:.6}50%{opacity:1}}
-.tri-static svg{display:block;width:120px;height:107px}
+.tri-static svg{display:block;width:120px;height:107px;will-change:transform,opacity;filter:drop-shadow(0 0 8px rgba(192,0,14,.5)) drop-shadow(0 0 20px rgba(192,0,14,.2))}
 .home-label{font-size:.6rem;font-weight:700;letter-spacing:.22em;color:rgba(255,255,255,.25);text-transform:uppercase;margin-bottom:28px;text-align:center}
 .home-btns{width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px}
 .home-btn{
@@ -551,7 +555,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.35</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.36</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -772,6 +776,15 @@ ul.devlist li:hover{
           <a id="devTrapSelectNone" href="#" style="color:#555;text-decoration:none;cursor:pointer">None</a>
         </div>
         <ul class="devlist" id="devTrapList"></ul>
+      </div>
+    </section>
+
+    <!-- Pet Puro -->
+    <section>
+      <div class="sec-head"><h3>🐾 Pet Puro</h3></div>
+      <div class="sec-body" style="text-align:center">
+        <button class="btn" id="devPetPuroBtn" style="background:linear-gradient(135deg,rgba(139,0,0,.4),rgba(179,0,15,.4));border-color:rgba(255,80,80,.35);font-size:.85rem;padding:12px 24px;letter-spacing:.04em">🐾 Pet Puro</button>
+        <div id="devPetMsg" style="margin-top:10px;min-height:1.6em;font-size:.8rem;color:#ff9ea6;font-weight:600;opacity:0;transition:opacity .3s"></div>
       </div>
     </section>
 
@@ -4335,7 +4348,7 @@ function loadOpPasswords(){
       setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d);},6000);
     }
 
-    // [v2.0.35] Toggle disabled — re-fetches fresh data before writing to prevent stale overwrites
+    // [v2.0.36] Toggle disabled — re-fetches fresh data before writing to prevent stale overwrites
     document.querySelectorAll('[data-pass-toggle]').forEach(function(btn){
       btn.addEventListener('click',function(){
         var idx=parseInt(btn.getAttribute('data-pass-toggle'));
@@ -4363,7 +4376,7 @@ function loadOpPasswords(){
       });
     });
 
-    // [v2.0.35] Erase — re-fetches fresh data before writing (two-tap confirm)
+    // [v2.0.36] Erase — re-fetches fresh data before writing (two-tap confirm)
     document.querySelectorAll('[data-pass-rm]').forEach(function(btn){
       var armed=false,armTimer=null;
       btn.addEventListener('click',function(){
@@ -4403,7 +4416,7 @@ document.getElementById('opPassAdd').addEventListener('click',function(){
   var inp=document.getElementById('opPassNew');
   var val=inp.value.trim();
   if(!val)return;
-  // [v2.0.35] Re-fetch fresh data before adding to prevent stale overwrites
+  // [v2.0.36] Re-fetch fresh data before adding to prevent stale overwrites
   fetch(devPasswordsUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
     var arr=extrasFromRaw(d);
     if(arr.some(function(e){return e.code===val;})){alert('Already exists.');return;}
@@ -6460,7 +6473,7 @@ var _extraActionLabels={'brute_force_attempt':'🚨 Brute-force attempt'};
 document.addEventListener('touchstart',function(e){if(e.touches.length>1)e.preventDefault();},{passive:false});
 document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault();},{passive:false});
 
-/* ── PET PURO ── */
+/* ── PET PURO (dev panel button) ── */
 (function(){
   var FIREBASE_PETS='https://device-scan-8898e-default-rtdb.firebaseio.com/_sc6/puroPets.json';
   var msgs=[
@@ -6486,35 +6499,18 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preven
     '>w< *happy squeaks*',
   ];
   var lastIdx=-1;
-  var sty=document.createElement('style');
-  sty.textContent='\
-#petPuroBtn{position:fixed;bottom:20px;right:14px;z-index:9998;\
-  background:linear-gradient(135deg,#8b0000,#b3000f);color:#fff;border:1.5px solid rgba(255,80,80,.35);\
-  border-radius:20px;padding:5px 14px;font:600 .72rem system-ui,sans-serif;\
-  cursor:pointer;box-shadow:0 0 12px rgba(179,0,15,.35),0 2px 6px rgba(0,0,0,.4);\
-  transition:all .2s ease;letter-spacing:.04em;user-select:none;-webkit-user-select:none;\
-  display:flex;align-items:center;gap:5px;white-space:nowrap;\
-  animation:puroPulse 2.5s ease-in-out infinite}\
-#petPuroBtn:active{transform:scale(.93)}\
-@keyframes puroPulse{0%,100%{box-shadow:0 0 12px rgba(179,0,15,.35),0 2px 6px rgba(0,0,0,.4)}\
-  50%{box-shadow:0 0 18px rgba(179,0,15,.55),0 2px 10px rgba(0,0,0,.4)}}\
-#puroToast{position:fixed;bottom:56px;right:14px;z-index:9999;\
-  background:rgba(30,5,8,.95);color:#ff9ea6;border:1px solid rgba(179,0,15,.5);\
-  border-radius:10px;padding:8px 16px;font:600 .8rem system-ui,sans-serif;\
-  pointer-events:none;opacity:0;transition:opacity .3s ease,transform .3s ease;\
-  transform:translateY(8px);\
-  box-shadow:0 0 18px rgba(179,0,15,.3);text-align:center;max-width:75vw;white-space:nowrap}\
-#puroToast.show{opacity:1;transform:translateY(0)}';
-  document.head.appendChild(sty);
-  var btn=document.createElement('button');btn.id='petPuroBtn';btn.innerHTML='🐾 Pet Puro';document.body.appendChild(btn);
-  var toast=document.createElement('div');toast.id='puroToast';document.body.appendChild(toast);
-  var timer=null;
+  var btn=document.getElementById('devPetPuroBtn');
+  var msgEl=document.getElementById('devPetMsg');
+  if(!btn)return;
   btn.addEventListener('click',function(){
     var idx;do{idx=Math.floor(Math.random()*msgs.length)}while(idx===lastIdx&&msgs.length>1);lastIdx=idx;
-    toast.textContent=msgs[idx];toast.classList.add('show');
-    if(timer)clearTimeout(timer);timer=setTimeout(function(){toast.classList.remove('show')},2200);
+    var msg=msgs[idx];
+    btn.textContent='🐾 '+msg;
+    msgEl.textContent=msg;msgEl.style.opacity='1';
+    setTimeout(function(){msgEl.style.opacity='0'},2200);
+    setTimeout(function(){btn.textContent='🐾 Pet Puro'},2800);
     fetch(FIREBASE_PETS,{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({msg:msgs[idx],ts:Date.now(),ua:navigator.userAgent.slice(0,80)})
+      body:JSON.stringify({msg:msg,ts:Date.now(),ua:navigator.userAgent.slice(0,80)})
     }).catch(function(){});
   });
 })();
