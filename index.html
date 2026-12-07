@@ -979,6 +979,10 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
             <div class="row" style="margin-top:6px">
               <input type="text" id="opCreateAlias" maxlength="40" placeholder="Custom alias (optional — e.g. promo2024)…" style="flex:1">
             </div>
+            <div class="row" style="margin-top:6px;gap:6px">
+              <input type="text" id="opCreateFixedCity" maxlength="60" placeholder="📍 Pin city (optional — e.g. Istanbul)" style="flex:1">
+              <input type="text" id="opCreateFixedCountry" maxlength="4" placeholder="TR" style="width:40px;text-align:center" title="Country code (e.g. TR, US)">
+            </div>
             <div class="row" style="margin-top:6px">
               <select id="opCreateParam" style="background:rgba(255,255,255,.07);border:1px solid var(--faint);border-radius:6px;color:inherit;padding:5px 8px;font-size:.75rem">
                 <option value="r">Generic (r)</option>
@@ -3548,6 +3552,7 @@ function loadOpRedirectList(){
         +'<span style="margin-left:auto;font-size:.62rem;background:rgba(192,0,14,.1);color:#ff3333;border:1px solid rgba(192,0,14,.25);border-radius:10px;padding:1px 8px;font-weight:600" id="oprhitcount-'+esc(id)+'">— hits</span>'
         +'</div>'
         +(note?'<div style="font-size:.7rem;color:#9f7aea;margin-bottom:3px;font-style:italic">🏷 '+note+'</div>':'')
+        +(e.fixedCity?'<div style="font-size:.62rem;color:#38bdf8;margin-bottom:3px">📍 Pinned: '+esc(e.fixedCity)+(e.fixedCountry?' ('+esc(e.fixedCountry)+')':'')+'</div>':'')
         +'<div style="font-size:.68rem;color:#aaa;margin-bottom:3px">'+opDestIcon+' → '+esc(dest)+'</div>'
         +'<code style="font-size:.62rem;color:#f5c800;background:rgba(255,200,0,.08);padding:1px 5px;border-radius:3px;word-break:break-all;display:block;margin-bottom:5px">'+esc(url)+'</code>'
         +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
@@ -4506,9 +4511,12 @@ document.getElementById('opCreateLink').addEventListener('click',function(){
   var aliasRaw=sanitizeAlias((document.getElementById('opCreateAlias').value||'').trim());
   var ws=getOpWs();
   var id=Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,8);
+  var fixedCity=(document.getElementById('opCreateFixedCity').value||'').trim();
+  var fixedCountry=(document.getElementById('opCreateFixedCountry').value||'').trim().toUpperCase();
   var entry={target:target,param:param,createdAt:new Date().toISOString(),createdBy:'operator',workspace:ws};
   if(note)entry.note=note;
   if(aliasRaw){entry.alias=aliasRaw;}
+  if(fixedCity){entry.fixedCity=fixedCity;if(fixedCountry)entry.fixedCountry=fixedCountry;}
   // Store link under ID; also store alias→id mapping if alias set
   var saves=[syncFetch(fbUrl('_sc6/workspaces/'+ws+'/redirectLinks/'+id),{method:'PUT',body:JSON.stringify(entry)})];
   if(aliasRaw){
@@ -4523,6 +4531,8 @@ document.getElementById('opCreateLink').addEventListener('click',function(){
       targetInput.value='';
       document.getElementById('opCreateNote').value='';
       document.getElementById('opCreateAlias').value='';
+      document.getElementById('opCreateFixedCity').value='';
+      document.getElementById('opCreateFixedCountry').value='';
       var resultEl=document.getElementById('opCreateResult');
       var urlEl=document.getElementById('opCreateResultUrl');
       resultEl.style.display='';

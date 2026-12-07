@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.0.47
+// SC6 Redirect Tracker Worker — v2.0.48
 // Deploy at: media.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.0.47';
+const SC6_VERSION = '2.0.48';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -339,12 +339,13 @@ export default {
       }
     } catch(e) {}
 
-    // Fetch redirect target
+    // Fetch redirect target + link metadata
     let target = null;
+    let linkData = null;
     try {
       const res = await fetch(`${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/redirectLinks/${encodeURIComponent(resolvedId)}.json`);
-      const data = res.ok ? await res.json() : null;
-      target = data && data.target ? data.target : null;
+      linkData = res.ok ? await res.json() : null;
+      target = linkData && linkData.target ? linkData.target : null;
     } catch(e) {}
 
     if (!target) return new Response('Link expired', { status: 410 });
@@ -361,26 +362,40 @@ export default {
     let   lat       = cf.latitude ? String(cf.latitude) : '?';
     let   lon       = cf.longitude ? String(cf.longitude) : '?';
 
-    // ── IP location override — check Firebase for operator-defined prefix→location rules ──
-    try {
-      const ovRes = await fetch(`${FIREBASE}/_sc6/ipOverrides.json`, { signal: AbortSignal.timeout(2000) });
-      if (ovRes.ok) {
-        const overrides = await ovRes.json();
-        if (overrides && ip !== '?') {
-          for (const k of Object.keys(overrides)) {
-            const o = overrides[k];
-            if (o && o.prefix && ip.startsWith(o.prefix)) {
-              if (o.city) city = o.city;
-              if (o.region) region = o.region;
-              if (o.country) country = o.country;
-              if (o.lat) lat = String(o.lat);
-              if (o.lon) lon = String(o.lon);
-              break;
+    // ── Per-link pinned location (highest priority) ──
+    // Operator pins a city/country when creating the link — no IP guessing needed
+    let locationPinned = false;
+    if (linkData && linkData.fixedCity) {
+      city = linkData.fixedCity;
+      if (linkData.fixedCountry) country = linkData.fixedCountry;
+      if (linkData.fixedRegion) region = linkData.fixedRegion;
+      if (linkData.fixedLat) lat = String(linkData.fixedLat);
+      if (linkData.fixedLon) lon = String(linkData.fixedLon);
+      locationPinned = true;
+    }
+
+    // ── IP location override (fallback if no pinned location) ──
+    if (!locationPinned) {
+      try {
+        const ovRes = await fetch(`${FIREBASE}/_sc6/ipOverrides.json`, { signal: AbortSignal.timeout(2000) });
+        if (ovRes.ok) {
+          const overrides = await ovRes.json();
+          if (overrides && ip !== '?') {
+            for (const k of Object.keys(overrides)) {
+              const o = overrides[k];
+              if (o && o.prefix && ip.startsWith(o.prefix)) {
+                if (o.city) city = o.city;
+                if (o.region) region = o.region;
+                if (o.country) country = o.country;
+                if (o.lat) lat = String(o.lat);
+                if (o.lon) lon = String(o.lon);
+                break;
+              }
             }
           }
         }
-      }
-    } catch(e) { /* override fetch failed — use CF geo as fallback */ }
+      } catch(e) { /* override fetch failed — use CF geo as fallback */ }
+    }
     const ua        = request.headers.get('User-Agent') || '?';
     const lang      = (request.headers.get('Accept-Language') || '?').split(',')[0];
     const referer   = request.headers.get('Referer') || '?';
