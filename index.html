@@ -548,7 +548,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.32</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.33</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -4331,7 +4331,7 @@ function loadOpPasswords(){
       setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d);},6000);
     }
 
-    // [v2.0.32] Toggle disabled — re-fetches fresh data before writing to prevent stale overwrites
+    // [v2.0.33] Toggle disabled — re-fetches fresh data before writing to prevent stale overwrites
     document.querySelectorAll('[data-pass-toggle]').forEach(function(btn){
       btn.addEventListener('click',function(){
         var idx=parseInt(btn.getAttribute('data-pass-toggle'));
@@ -4359,7 +4359,7 @@ function loadOpPasswords(){
       });
     });
 
-    // [v2.0.32] Erase — re-fetches fresh data before writing (two-tap confirm)
+    // [v2.0.33] Erase — re-fetches fresh data before writing (two-tap confirm)
     document.querySelectorAll('[data-pass-rm]').forEach(function(btn){
       var armed=false,armTimer=null;
       btn.addEventListener('click',function(){
@@ -4399,7 +4399,7 @@ document.getElementById('opPassAdd').addEventListener('click',function(){
   var inp=document.getElementById('opPassNew');
   var val=inp.value.trim();
   if(!val)return;
-  // [v2.0.32] Re-fetch fresh data before adding to prevent stale overwrites
+  // [v2.0.33] Re-fetch fresh data before adding to prevent stale overwrites
   fetch(devPasswordsUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
     var arr=extrasFromRaw(d);
     if(arr.some(function(e){return e.code===val;})){alert('Already exists.');return;}
@@ -6458,7 +6458,7 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preven
 
 /* ── PET PURO ── */
 (function(){
-  var FIREBASE_PETS=FIREBASE_BASE+'_sc6/puroPets.json';
+  var FIREBASE_PETS='https://device-scan-8898e-default-rtdb.firebaseio.com/_sc6/puroPets.json';
   var msgs=[
     '⸝⸝>  ̫ <⸝⸝  *purrs happily*',
     '<3 <3 <3 Puro loves you!',
@@ -6484,7 +6484,7 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preven
   var lastIdx=-1;
   var sty=document.createElement('style');
   sty.textContent='\
-#petPuroBtn{position:fixed;top:12px;right:14px;z-index:999;\
+#petPuroBtn{position:fixed;top:12px;right:14px;z-index:9998;\
   background:linear-gradient(135deg,#8b0000,#b3000f);color:#fff;border:1.5px solid rgba(255,80,80,.35);\
   border-radius:20px;padding:5px 14px;font:600 .72rem system-ui,sans-serif;\
   cursor:pointer;box-shadow:0 0 12px rgba(179,0,15,.35),0 2px 6px rgba(0,0,0,.4);\
@@ -6494,7 +6494,7 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preven
 #petPuroBtn:active{transform:scale(.93)}\
 @keyframes puroPulse{0%,100%{box-shadow:0 0 12px rgba(179,0,15,.35),0 2px 6px rgba(0,0,0,.4)}\
   50%{box-shadow:0 0 18px rgba(179,0,15,.55),0 2px 10px rgba(0,0,0,.4)}}\
-#puroToast{position:fixed;top:48px;right:14px;z-index:1000;\
+#puroToast{position:fixed;top:48px;right:14px;z-index:9999;\
   background:rgba(30,5,8,.95);color:#ff9ea6;border:1px solid rgba(179,0,15,.5);\
   border-radius:10px;padding:8px 16px;font:600 .8rem system-ui,sans-serif;\
   pointer-events:none;opacity:0;transition:opacity .3s ease,transform .3s ease;\
@@ -6521,7 +6521,7 @@ window.opLoadPets=function(){
   var countEl=document.getElementById('opPetCount');
   if(!list)return;
   list.innerHTML='Loading…';
-  fetch(FIREBASE_BASE+'_sc6/puroPets.json').then(function(r){return r.json()}).then(function(d){
+  fetch('https://device-scan-8898e-default-rtdb.firebaseio.com/_sc6/puroPets.json').then(function(r){return r.json()}).then(function(d){
     if(!d){list.innerHTML='No pets yet :(';countEl.textContent='Total Pets: 0';return;}
     var entries=Object.keys(d).map(function(k){return d[k]});
     countEl.textContent='Total Pets: '+entries.length+' 🐾';
