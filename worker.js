@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.0.28
+// SC6 Redirect Tracker Worker — v2.0.45
 // Deploy at: media.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.0.28';
+const SC6_VERSION = '2.0.45';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -212,6 +212,34 @@ export default {
     // ── Version endpoint ──
     if (url.pathname === '/version') {
       return new Response(JSON.stringify({ v: SC6_VERSION }), {
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-store'
+        }
+      });
+    }
+
+    // ── Cloudflare edge geo endpoint ──
+    // Returns Cloudflare's own IP geolocation from the edge (MaxMind-based, different DB from free APIs)
+    if (url.pathname === '/geo') {
+      const cf = request.cf || {};
+      const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '?';
+      return new Response(JSON.stringify({
+        ip: ip,
+        city: cf.city || '?',
+        region: cf.region || '',
+        regionCode: cf.regionCode || '',
+        country: cf.country || '?',
+        continent: cf.continent || '',
+        lat: cf.latitude || '?',
+        lon: cf.longitude || '?',
+        postalCode: cf.postalCode || '',
+        timezone: cf.timezone || '',
+        asn: cf.asn || '',
+        asOrganization: cf.asOrganization || '',
+        src: 'cloudflare-edge'
+      }), {
         headers: {
           'Content-Type': 'application/json',
           'Access-Control-Allow-Origin': '*',
