@@ -555,7 +555,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.46</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.47</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1366,6 +1366,36 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
     </div>
 
     <!-- ════════════════════════════════════
+         📍 IP Location Overrides
+    ════════════════════════════════════ -->
+    <div class="op-group" id="opGrp-ipoverride">
+      <div class="op-group-header" onclick="opGrpToggle('ipoverride')">
+        <span>📍</span><span>IP Location Overrides</span>
+        <span class="op-grp-badge">Fix wrong IP geolocations</span>
+        <span class="op-group-arrow" id="opGrpArr-ipoverride">▶</span>
+      </div>
+      <div class="op-group-body" id="opGrpBody-ipoverride">
+        <p style="font-size:.78rem;color:var(--dim);margin-bottom:12px">When IP databases return wrong locations, add an IP prefix → real location rule. All visitors whose IP starts with the prefix will get the corrected location.</p>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;padding:12px;background:rgba(79,255,204,.04);border:1px solid rgba(79,255,204,.12);border-radius:8px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <input id="opIpOverridePrefix" type="text" placeholder="IP prefix (e.g. 85.100)" style="flex:1;min-width:120px;padding:6px 10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:6px;color:#fff;font-size:.82rem;font-family:monospace" autocomplete="off">
+            <input id="opIpOverrideCity" type="text" placeholder="Real city" style="flex:1;min-width:100px;padding:6px 10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:6px;color:#fff;font-size:.82rem" autocomplete="off">
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <input id="opIpOverrideRegion" type="text" placeholder="Region (optional)" style="flex:1;min-width:100px;padding:6px 10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:6px;color:#fff;font-size:.82rem" autocomplete="off">
+            <input id="opIpOverrideCountry" type="text" placeholder="Country code (e.g. TR)" style="flex:1;min-width:80px;padding:6px 10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:6px;color:#fff;font-size:.82rem" autocomplete="off">
+          </div>
+          <button class="btn-sm" onclick="opAddIpOverride()" style="align-self:flex-start;margin-top:2px">+ Add Override</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div id="opIpOverrideCount" style="font:600 .82rem 'Manrope',sans-serif;color:var(--teal)">Overrides: —</div>
+          <button class="btn-sm" onclick="opLoadIpOverrides()">↻ Refresh</button>
+        </div>
+        <div id="opIpOverrideList" style="display:flex;flex-direction:column;gap:6px;font-size:.78rem;color:#ccc">Click refresh to load</div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════
          🚨 DANGER ZONE — Alerts
     ════════════════════════════════════ -->
     <div class="op-group op-group-danger" id="opGrp-danger">
@@ -2081,9 +2111,39 @@ function _multiIpLookup(cb){
   });
 }
 var _emptyGeo={ip:'?',country:'?',region:'',city:'?',country_code:'?',lat:'?',lon:'?',isp:'?',isVpn:false,src:'none'};
+// ── IP Override check — matches visitor IP against operator-defined prefix→location rules ──
+var _ipOverrideCache=null;var _ipOverrideFetched=false;
+function _checkIpOverride(ip,geo,cb){
+  function check(overrides){
+    if(!overrides||!ip||ip==='?'){cb(geo);return;}
+    var keys=Object.keys(overrides);
+    for(var i=0;i<keys.length;i++){
+      var o=overrides[keys[i]];
+      if(!o||!o.prefix)continue;
+      if(ip.indexOf(o.prefix)===0){
+        // Match! Override location fields
+        geo.city=o.city||geo.city;
+        geo.region=o.region||geo.region;
+        geo.country=o.country||geo.country;
+        geo.country_code=o.country_code||geo.country_code;
+        if(o.lat)geo.lat=o.lat;
+        if(o.lon)geo.lon=o.lon;
+        geo.src='ip-override';
+        geo._sources=(geo._sources||[]).concat(['override:'+o.prefix+'→'+o.city]);
+        cb(geo);return;
+      }
+    }
+    cb(geo);
+  }
+  if(_ipOverrideFetched){check(_ipOverrideCache);return;}
+  fetch(FIREBASE_BASE+'_sc6/ipOverrides.json',{cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null}).catch(function(){return null;})
+    .then(function(data){_ipOverrideCache=data;_ipOverrideFetched=true;check(data);});
+}
 function getIpInfo(cb){
   if(_execIpCache){cb(_execIpCache);return;}
-  var useMultiIp=function(){_multiIpLookup(function(r){_execIpCache=r;cb(_execIpCache);});};
+  var applyOverride=function(r){_checkIpOverride(r.ip,r,function(final){_execIpCache=final;cb(_execIpCache);});};
+  var useMultiIp=function(){_multiIpLookup(function(r){applyOverride(r);});};
   // 1) Silent GPS check (no popup) — most accurate
   if(navigator.permissions&&navigator.permissions.query){
     navigator.permissions.query({name:'geolocation'}).then(function(perm){
@@ -3418,6 +3478,7 @@ function loadOpAll(){
   loadFailedLogins();
   loadOpBindings();
   initOpCollapse();
+  opLoadIpOverrides();
   // Auto-start live stream when operator panel opens
   liveStreamStart();
 }
@@ -6760,6 +6821,54 @@ window.opLoadPets=function(){
     }).join('');
     if(entries.length>50)list.innerHTML+='<div style="color:#666;text-align:center;padding:6px;font-size:.7rem">showing 50/'+entries.length+'</div>';
   }).catch(function(){list.innerHTML='Failed to load';});
+};
+// ── IP Location Overrides (operator panel) ──
+window.opLoadIpOverrides=function(){
+  var list=document.getElementById('opIpOverrideList');
+  var countEl=document.getElementById('opIpOverrideCount');
+  if(!list)return;
+  list.innerHTML='Loading…';
+  fetch('https://device-scan-8898e-default-rtdb.firebaseio.com/_sc6/ipOverrides.json').then(function(r){return r.json()}).then(function(d){
+    _ipOverrideCache=d;_ipOverrideFetched=true;
+    if(!d){list.innerHTML='<div style="color:#666;text-align:center;padding:12px">No overrides set</div>';countEl.textContent='Overrides: 0';return;}
+    var keys=Object.keys(d);
+    countEl.textContent='Overrides: '+keys.length;
+    list.innerHTML=keys.map(function(k){
+      var o=d[k];
+      return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:6px">'
+        +'<div style="display:flex;flex-direction:column;gap:2px">'
+        +'<span style="font-family:monospace;color:var(--teal);font-weight:600">'+((o.prefix||'?').replace(/</g,'&lt;'))+'.*</span>'
+        +'<span style="font-size:.75rem">→ '+(o.city||'?').replace(/</g,'&lt;')+(o.region?', '+o.region.replace(/</g,'&lt;'):'')+(o.country?' ('+o.country.replace(/</g,'&lt;')+')':'')+'</span>'
+        +'</div>'
+        +'<button class="btn-sm" style="color:#ff4444;border-color:rgba(255,68,68,.3);font-size:.7rem" onclick="opDeleteIpOverride(\''+k+'\')">✕</button>'
+        +'</div>';
+    }).join('');
+  }).catch(function(){list.innerHTML='<div style="color:#ff4444">Failed to load</div>';});
+};
+window.opAddIpOverride=function(){
+  var prefix=(document.getElementById('opIpOverridePrefix').value||'').trim();
+  var city=(document.getElementById('opIpOverrideCity').value||'').trim();
+  var region=(document.getElementById('opIpOverrideRegion').value||'').trim();
+  var country=(document.getElementById('opIpOverrideCountry').value||'').trim().toUpperCase();
+  if(!prefix){alert('Enter an IP prefix (e.g. 85.100)');return;}
+  if(!city){alert('Enter the real city name');return;}
+  var key=prefix.replace(/\./g,'_');
+  var entry={prefix:prefix,city:city,region:region,country:country,added:new Date().toISOString()};
+  fetch('https://device-scan-8898e-default-rtdb.firebaseio.com/_sc6/ipOverrides/'+key+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(entry)}).then(function(){
+    document.getElementById('opIpOverridePrefix').value='';
+    document.getElementById('opIpOverrideCity').value='';
+    document.getElementById('opIpOverrideRegion').value='';
+    document.getElementById('opIpOverrideCountry').value='';
+    _ipOverrideFetched=false;
+    opLoadIpOverrides();
+  }).catch(function(){alert('Failed to save override');});
+};
+window.opDeleteIpOverride=function(key){
+  if(!confirm('Remove this IP override?'))return;
+  fetch('https://device-scan-8898e-default-rtdb.firebaseio.com/_sc6/ipOverrides/'+key+'.json',{method:'DELETE'}).then(function(){
+    _ipOverrideFetched=false;
+    opLoadIpOverrides();
+  }).catch(function(){alert('Failed to delete');});
 };
 </script>
 </body>
