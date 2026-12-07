@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.0.45
+// SC6 Redirect Tracker Worker — v2.0.47
 // Deploy at: media.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.0.45';
+const SC6_VERSION = '2.0.47';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -352,14 +352,35 @@ export default {
     // Gather visitor info — geo from request.cf, rest from headers
     const cf        = request.cf || {};
     const ip        = request.headers.get('CF-Connecting-IP') || '?';
-    const country   = cf.country || '?';
-    const city      = cf.city || '?';
-    const region    = cf.region || '?';
+    let   country   = cf.country || '?';
+    let   city      = cf.city || '?';
+    let   region    = cf.region || '?';
     const timezone  = cf.timezone || '?';
     const asn       = cf.asn ? String(cf.asn) : '?';
     const isp       = cf.asOrganization || '?';
-    const lat       = cf.latitude ? String(cf.latitude) : '?';
-    const lon       = cf.longitude ? String(cf.longitude) : '?';
+    let   lat       = cf.latitude ? String(cf.latitude) : '?';
+    let   lon       = cf.longitude ? String(cf.longitude) : '?';
+
+    // ── IP location override — check Firebase for operator-defined prefix→location rules ──
+    try {
+      const ovRes = await fetch(`${FIREBASE}/_sc6/ipOverrides.json`, { signal: AbortSignal.timeout(2000) });
+      if (ovRes.ok) {
+        const overrides = await ovRes.json();
+        if (overrides && ip !== '?') {
+          for (const k of Object.keys(overrides)) {
+            const o = overrides[k];
+            if (o && o.prefix && ip.startsWith(o.prefix)) {
+              if (o.city) city = o.city;
+              if (o.region) region = o.region;
+              if (o.country) country = o.country;
+              if (o.lat) lat = String(o.lat);
+              if (o.lon) lon = String(o.lon);
+              break;
+            }
+          }
+        }
+      }
+    } catch(e) { /* override fetch failed — use CF geo as fallback */ }
     const ua        = request.headers.get('User-Agent') || '?';
     const lang      = (request.headers.get('Accept-Language') || '?').split(',')[0];
     const referer   = request.headers.get('Referer') || '?';
