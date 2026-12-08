@@ -135,28 +135,11 @@ button{touch-action:manipulation;font-family:'Manrope',sans-serif}
 @keyframes quake{0%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}100%{transform:translateX(0)}}
 input.shake{animation:quake .25s ease 2}
 
-/* ── Triangle animations ── */
-@keyframes tri-enter{0%{opacity:0;transform:scale(.7) translateY(16px)}100%{opacity:1;transform:scale(1) translateY(0)}}
-@keyframes tri-pulse{
-  0%,100%{opacity:.85}
-  50%{opacity:1}
-}
-@keyframes tri-flicker{
-  0%,19%,21%,23%,100%{opacity:1}
-  20%,22%{opacity:.4}
-  60%,62%{opacity:.85}
-  61%{opacity:.3}
-}
-@keyframes tri-rotate{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
-@keyframes tri-counter-rotate{0%{transform:rotate(0deg)}100%{transform:rotate(-360deg)}}
-@keyframes tri-arc-pulse{0%,100%{opacity:0;stroke-dashoffset:60}40%,60%{opacity:.7;stroke-dashoffset:0}}
-@keyframes tri-void-breathe{0%,100%{r:14;opacity:.7}50%{r:18;opacity:1}}
-@keyframes tri-ring-spin{0%{stroke-dashoffset:0}100%{stroke-dashoffset:-220}}
-.tri-static svg{
-  animation:tri-enter .55s cubic-bezier(.22,1,.36,1) both,
-             tri-pulse 2.8s ease-in-out 1s infinite,
-             tri-flicker 9s ease-in-out 3s infinite
-}
+/* ── Crimson Eye ── */
+.eye-wrap{display:flex;justify-content:center;margin:24px auto 8px;width:100%;max-width:380px;padding:0 8px}
+.eye-wrap canvas{width:100%;height:auto;display:block;cursor:crosshair}
+@keyframes eye-enter{0%{opacity:0;transform:scale(.85)}100%{opacity:1;transform:scale(1)}}
+.eye-wrap{animation:eye-enter .8s cubic-bezier(.22,1,.36,1) both}
 
 /* ── SC6 title glitch ── */
 @keyframes glitch1{0%,88%,100%{clip-path:none;transform:none}90%{clip-path:polygon(0 20%,100% 20%,100% 40%,0 40%);transform:translate(-2px,1px);color:rgba(255,60,60,.9)}93%{clip-path:polygon(0 55%,100% 55%,100% 70%,0 70%);transform:translate(2px,-1px);color:rgba(192,0,14,.8)}96%{clip-path:none;transform:none;color:#fff}}
@@ -439,115 +422,7 @@ ul.devlist li:hover{
 <div id="home" style="position:relative;overflow:hidden">
 <button onclick="location.reload()" title="Refresh" style="position:absolute;top:12px;right:14px;z-index:10;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:5px 9px;font-size:.75rem;color:rgba(255,255,255,.35);cursor:pointer;line-height:1;transition:background .2s,color .2s,border-color .2s" onmouseover="this.style.background='rgba(192,0,14,.1)';this.style.color='#ff3333';this.style.borderColor='rgba(192,0,14,.35)'" onmouseout="this.style.background='rgba(255,255,255,.04)';this.style.color='rgba(255,255,255,.35)';this.style.borderColor='rgba(255,255,255,.1)'">↺</button>
 <div id="homeScanBeam" aria-hidden="true"></div>
-  <div class="tri-static">
-    <svg viewBox="0 0 160 150" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:148px;height:138px;overflow:visible">
-      <defs>
-        <!-- Deep void fill — almost black with red tint -->
-        <linearGradient id="triVoid" x1="80" y1="12" x2="80" y2="136" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#0a0002" stop-opacity="1"/>
-          <stop offset="100%" stop-color="#1a0005" stop-opacity="1"/>
-        </linearGradient>
-        <!-- Outer ambient glow -->
-        <radialGradient id="triAmbient" cx="50%" cy="75%" r="55%">
-          <stop offset="0%" stop-color="#c0000e" stop-opacity=".35"/>
-          <stop offset="60%" stop-color="#c0000e" stop-opacity=".08"/>
-          <stop offset="100%" stop-color="#c0000e" stop-opacity="0"/>
-        </radialGradient>
-        <!-- Inner hot core glow -->
-        <radialGradient id="triCore" cx="50%" cy="68%" r="38%">
-          <stop offset="0%" stop-color="#ff2020" stop-opacity=".18"/>
-          <stop offset="100%" stop-color="#c0000e" stop-opacity="0"/>
-        </radialGradient>
-        <!-- Edge highlight gradient -->
-        <linearGradient id="triEdge" x1="20" y1="12" x2="140" y2="136" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#ff3333" stop-opacity=".9"/>
-          <stop offset="40%" stop-color="#c0000e" stop-opacity=".7"/>
-          <stop offset="100%" stop-color="#8a000a" stop-opacity=".5"/>
-        </linearGradient>
-        <!-- Rotating dashed ring clip -->
-        <clipPath id="triClip">
-          <polygon points="80,12 148,136 12,136"/>
-        </clipPath>
-        <!-- Arc dash pattern -->
-        <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#c0000e" stop-opacity="0"/>
-          <stop offset="50%" stop-color="#ff2222" stop-opacity="1"/>
-          <stop offset="100%" stop-color="#c0000e" stop-opacity="0"/>
-        </linearGradient>
-      </defs>
-
-      <!-- Outer ambient bloom -->
-      <ellipse cx="80" cy="128" rx="68" ry="22" fill="rgba(192,0,14,.12)" filter="url(#triBlur)"/>
-      <polygon points="80,12 148,136 12,136" fill="url(#triAmbient)"/>
-
-      <!-- Rotating outer dashed ring -->
-      <g style="transform-origin:80px 90px;animation:tri-rotate 18s linear infinite">
-        <polygon points="80,4 156,142 4,142" fill="none"
-          stroke="rgba(192,0,14,.18)" stroke-width=".8" stroke-linejoin="round"
-          stroke-dasharray="6 10"/>
-      </g>
-      <!-- Counter-rotating inner ring -->
-      <g style="transform-origin:80px 90px;animation:tri-counter-rotate 12s linear infinite">
-        <polygon points="80,20 142,130 18,130" fill="none"
-          stroke="rgba(255,40,40,.12)" stroke-width=".6" stroke-linejoin="round"
-          stroke-dasharray="3 14"/>
-      </g>
-
-      <!-- Main triangle — dark void fill -->
-      <polygon points="80,12 148,136 12,136" fill="url(#triVoid)"/>
-      <!-- Inner core glow overlay -->
-      <polygon points="80,12 148,136 12,136" fill="url(#triCore)"/>
-
-      <!-- Primary edge — bright red gradient stroke -->
-      <polygon points="80,12 148,136 12,136" fill="none"
-        stroke="url(#triEdge)" stroke-width="1.8" stroke-linejoin="round"/>
-
-      <!-- Secondary inner edge -->
-      <polygon points="80,24 140,130 20,130" fill="none"
-        stroke="rgba(192,0,14,.22)" stroke-width=".7" stroke-linejoin="round"/>
-
-      <!-- Tertiary ghost edge -->
-      <polygon points="80,34 132,124 28,124" fill="none"
-        stroke="rgba(192,0,14,.08)" stroke-width=".5" stroke-linejoin="round"/>
-
-      <!-- Corner dot accents -->
-      <circle cx="80" cy="12" r="2" fill="#c0000e" opacity=".7"/>
-      <circle cx="148" cy="136" r="2" fill="#c0000e" opacity=".5"/>
-      <circle cx="12" cy="136" r="2" fill="#c0000e" opacity=".5"/>
-
-      <!-- Arc energy lines clipped inside triangle -->
-      <g clip-path="url(#triClip)">
-        <!-- Horizontal scan arc 1 -->
-        <line x1="30" y1="90" x2="130" y2="90"
-          stroke="rgba(192,0,14,.18)" stroke-width=".6"
-          stroke-dasharray="4 8"
-          style="animation:tri-arc-pulse 4s ease-in-out 0.5s infinite"/>
-        <!-- Horizontal scan arc 2 -->
-        <line x1="40" y1="108" x2="120" y2="108"
-          stroke="rgba(192,0,14,.12)" stroke-width=".5"
-          stroke-dasharray="3 12"
-          style="animation:tri-arc-pulse 4s ease-in-out 1.5s infinite"/>
-        <!-- Vertical center spine -->
-        <line x1="80" y1="30" x2="80" y2="128"
-          stroke="rgba(192,0,14,.08)" stroke-width=".5"
-          stroke-dasharray="2 10"/>
-      </g>
-
-      <!-- Dark void circle in center — breathing -->
-      <circle cx="80" cy="94" r="15" fill="rgba(4,1,2,.85)" stroke="rgba(192,0,14,.3)" stroke-width=".8">
-        <animate attributeName="r" values="14;17;14" dur="3s" repeatCount="indefinite"/>
-        <animate attributeName="opacity" values=".85;1;.85" dur="3s" repeatCount="indefinite"/>
-      </circle>
-      <!-- Inner void core -->
-      <circle cx="80" cy="94" r="6" fill="rgba(0,0,0,.95)" opacity=".9"/>
-      <!-- Void ring pulse -->
-      <circle cx="80" cy="94" r="20" fill="none" stroke="rgba(192,0,14,.15)" stroke-width=".5">
-        <animate attributeName="r" values="18;26;18" dur="3s" repeatCount="indefinite"/>
-        <animate attributeName="opacity" values=".3;0;.3" dur="3s" repeatCount="indefinite"/>
-      </circle>
-
-    </svg>
-  </div>
+  <div class="eye-wrap"><canvas id="eyeCv" width="380" height="210"></canvas></div>
   <div style="display:flex;flex-direction:column;align-items:center;gap:5px;margin-bottom:28px">
     <div class="sc6-title" style="font-size:2rem;font-weight:800;letter-spacing:.18em;color:#fff;text-shadow:0 0 20px rgba(255,255,255,.35),0 0 60px rgba(192,0,14,.2)">SC6</div>
     <div style="display:flex;align-items:center;gap:10px;width:100%">
@@ -555,7 +430,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.48</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.50</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -6866,6 +6741,381 @@ window.opDeleteIpOverride=function(key){
     opLoadIpOverrides();
   }).catch(function(){alert('Failed to delete');});
 };
+
+// ══════════ CRIMSON EYE — Home Page ══════════
+(function(){
+var cv=document.getElementById('eyeCv');
+if(!cv)return;
+var cx=cv.getContext('2d');
+var eW=cv.width,eH=cv.height,eCO,eRO,eCW=3,eCH=5;
+var eOc,eOcx;
+var et=0,elt=0;
+var emx=.5,emy=.5,egx=.5,egy=.5,etgx=.5,etgy=.5;
+var elmm=0,epupAdj=0,eblinkT=-1,elastBlinkCmd=0;
+var eirisSlitAmt=0,eirisSlitTarget=0,elastSlitTime=0;
+var elungeAmt=0,elungeTarget=0,elastLungeTime=-999;
+var ebeats;
+var ERAMP=' .`:;-=+*#%&@';
+
+function eResize(){
+  var wrap=cv.parentElement;
+  var w=Math.min(wrap.clientWidth,380);
+  var h=Math.round(w*210/380);
+  cv.width=w;cv.height=h;
+  eW=w;eH=h;
+  eCO=Math.ceil(eW/eCW)+1;
+  eRO=Math.ceil(eH/eCH)+1;
+  eOc=document.createElement('canvas');
+  eOc.width=eW;eOc.height=eH;
+  eOcx=eOc.getContext('2d');
+  eInitTex();
+}
+
+function eSm(v){v=v<0?0:v>1?1:v;return v*v*(3-2*v);}
+function eClamp(v,a,b){return v<a?a:v>b?b:v;}
+function eHash(a,b){var h=(a*374761393+b*668265263+1013904223)|0;h=(h^(h>>13))*1274126177;return((h^(h>>16))&0x7FFFFFFF)/2147483647;}
+
+var EVEIN_COUNT=12;
+var eveinAngs=[],eveinSeeds=[];
+for(var v=0;v<EVEIN_COUNT;v++){
+  eveinAngs[v]=v*Math.PI*2/EVEIN_COUNT+(Math.random()-.5)*.4;
+  eveinSeeds[v]=Math.random()*999;
+}
+var ecreases;
+
+function eInitTex(){
+  ecreases=new Float32Array(eCO*eRO);
+  for(var k=0;k<6;k++){
+    var up=k<3;
+    var off=(up?.65+k*.12:.65+(k-3)*.13);
+    for(var c=0;c<eCO;c++){
+      var xn=c/eCO,ax=(xn-.5)/.4;
+      if(Math.abs(ax)>1)continue;
+      var shape=Math.pow(1-ax*ax,.7);
+      var yr=.5+(up?-1:1)*shape*off*.22;
+      var rr=(yr*eRO)|0;
+      if(rr>=0&&rr<eRO)
+        ecreases[rr*eCO+c]=Math.max(ecreases[rr*eCO+c],.4*Math.min(1,(1-Math.abs(ax))*4));
+    }
+  }
+  ebeats=[];var b=0.6;
+  while(b<300){ebeats.push(b);b+=Math.max(.95-.45*(b>6&&b<9?1:0)-.7*eSm((b-9.4)/.4),0.3);}
+}
+
+function ePulse(tt){
+  var p=0;
+  for(var i=0;i<ebeats.length;i++){
+    var d=tt-ebeats[i];
+    p+=Math.exp(-d*d/.005)*.07+.6*Math.exp(-d*d/.0003);
+  }
+  return Math.min(p,1.2);
+}
+
+function eRender(now){
+  var dt=elt?(now-elt)/1000:.016;
+  if(dt>.08)dt=.016;
+  elt=now;et+=dt;
+
+  var openProgress=eSm(eClamp(et/2.5,0,1));
+
+  // idle saccade
+  var idle=(now-elmm)/1000;
+  if(idle>2){
+    var it=et*.3;
+    etgx=.5+.3*Math.sin(it*1.1)+.18*Math.sin(it*2.7)+.1*Math.cos(it*4.3);
+    etgy=.5+.22*Math.sin(it*.8)+.12*Math.cos(it*2.1)+.07*Math.sin(it*5.1);
+    if(Math.sin(et*7.3)>.95){etgx+=.15*(eHash(et|0,1)-.5);etgy+=.12*(eHash(et|0,2)-.5);}
+  } else {etgx=emx;etgy=emy;}
+  egx+=(etgx-egx)*Math.min(1,dt*5);
+  egy+=(etgy-egy)*Math.min(1,dt*5);
+
+  // slit
+  if(et-elastSlitTime>12+eHash(et|0,99)*20){eirisSlitTarget=1;elastSlitTime=et;}
+  if(eirisSlitTarget===1&&et-elastSlitTime>1.8)eirisSlitTarget=0;
+  eirisSlitAmt+=(eirisSlitTarget-eirisSlitAmt)*Math.min(1,dt*4);
+
+  // lunge
+  if(et-elastLungeTime>180){elungeTarget=1;elastLungeTime=et;}
+  if(elungeTarget===1&&et-elastLungeTime>3.5)elungeTarget=0;
+  var lSpd=elungeTarget>elungeAmt?1.2:2.5;
+  elungeAmt+=(elungeTarget-elungeAmt)*Math.min(1,dt*lSpd);
+  var purr=elungeAmt>.1?Math.sin(et*22)*.003*elungeAmt+Math.sin(et*35)*.002*elungeAmt:0;
+
+  // blink
+  var blink=0;
+  if(eblinkT>=0){eblinkT+=dt*10;blink=Math.sin(Math.min(eblinkT,Math.PI));if(eblinkT>Math.PI)eblinkT=-1;}
+  var ab=et%4.5;if(ab>4.1&&ab<4.4)blink=Math.max(blink,Math.sin((ab-4.1)/.3*Math.PI));
+  var openness=Math.max(0,(1-blink)*openProgress);
+
+  var pu=ePulse(et);
+  var pupilR=eClamp(.34+epupAdj*.3+.035*Math.sin(et*.7)+.06*pu,.1,.7);
+
+  // render to offscreen
+  eOcx.fillStyle='#000';eOcx.fillRect(0,0,eW,eH);
+  eOcx.textBaseline='top';
+  eOcx.font=eCH+'px "Courier New",monospace';
+
+  var EX=.5,EY=.5;
+  var sf=1+elungeAmt*1.2+purr;
+  var ERX=.38*sf,ERY=.22*sf,IR=.13*sf;
+  var irisX=EX+(egx-.5)*.22,irisY=EY+(egy-.5)*.14;
+  var seed=(et*7)|0;
+  var gt=et%11;
+  var isGlitch=(gt>3.5&&gt<3.7)||(gt>7.1&&gt<7.25);
+  var veinPulse=pu*.6;
+
+  var chromaPx=0;
+  if(elungeAmt>.1)chromaPx=Math.round(elungeAmt*4*eCW);
+  if(Math.sin(et*3.7)>.93)chromaPx=Math.max(chromaPx,eCW*2);
+
+  for(var row=0;row<eRO;row++){
+    var yn=row/eRO,dy=yn-EY;
+    var rowShift=0;
+    if(isGlitch&&eHash(row,seed)<.12)
+      rowShift=((eHash(row+77,seed)-.5)*8)|0;
+
+    for(var col=0;col<eCO;col++){
+      var sc=col+rowShift;
+      if(sc<0)sc=0;if(sc>=eCO)sc=eCO-1;
+      var xn=sc/eCO,dx=xn-EX,idx=row*eCO+col;
+      var ax=dx/ERX;
+      var shape=Math.pow(Math.max(0,1-ax*ax),.6);
+      var topLid=EY-shape*ERY*(.06+.94*openness);
+      var botLid=EY+shape*ERY*(.1+.9*openness);
+      var inEye=yn>topLid&&yn<botLid&&Math.abs(ax)<1;
+      var dTopR=(yn-topLid)*eRO,dBotR=(botLid-yn)*eRO;
+      var ch,r,g,b,alpha;
+      var h=eHash(col,row);
+
+      if(!inEye){
+        var distEye=Math.sqrt(dx*dx*4+dy*dy*6);
+        var distLid=99;
+        if(Math.abs(ax)<1&&yn<topLid)distLid=(topLid-yn)*eRO;
+        else if(Math.abs(ax)<1&&yn>botLid)distLid=(yn-botLid)*eRO;
+        var skinB=0;
+        if(distLid<15){var w=Math.max(0,1-distLid/15);skinB=w*w*.4+(ecreases[idx]||0)*.25;}
+        if(distLid<10&&distLid>=0){
+          var arcW=Math.max(0,1-distLid/10);
+          var cF=Math.min(1,(1-Math.abs(ax))*5);
+          var lW=arcW*cF;
+          if(lW>.05){
+            var ci=eClamp(((lW*.7+.2)*ERAMP.length)|0,2,ERAMP.length-1);
+            ch=ERAMP[ci];
+            var wv=eClamp((80+lW*170)|0,0,250);
+            r=wv;g=wv;b=wv;
+            alpha=.3+lW*.65;
+            if(distLid<1.5){r=Math.min(255,wv+30);g=(wv*.45)|0;b=(wv*.4)|0;}
+          } else {
+            ch=ERAMP[Math.max(1,eClamp(((skinB*.3+.04)*ERAMP.length)|0,0,3))];
+            r=45+(h*30)|0;g=2+(h*3)|0;b=2+(h*2)|0;
+            alpha=.12+skinB*.3+h*.06;
+          }
+        } else {
+          var bgB=.03+Math.max(0,.12-distEye*.04)+skinB*.15;
+          var ci2=Math.max(1,eClamp(((bgB*.5+h*.12+.06)*ERAMP.length)|0,1,5));
+          ch=ERAMP[ci2];
+          r=45+(h*40)|0;g=2+(h*3)|0;b=2+(h*3)|0;
+          alpha=.12+bgB*.5+h*.12;
+        }
+      } else {
+        var edx=xn-irisX,edy=yn-irisY;
+        var ndx=edx/(IR*.92),ndy=edy/(IR*.7);
+        var slitF=1+eirisSlitAmt*2.5;
+        var slitNdx=ndx*slitF;
+        var iDist=Math.sqrt(ndx*ndx+ndy*ndy);
+        var slitDist=Math.sqrt(slitNdx*slitNdx+ndy*ndy);
+        var PR=IR*pupilR,pupB=PR/(IR*.92);
+        var inPupil=slitDist<pupB;
+
+        if(inPupil){
+          var pn=slitDist/pupB;
+          var hlx=edx/(IR*.92)+.25,hly=edy/(IR*.7)-.2;
+          var hlD=Math.sqrt(hlx*hlx+hly*hly);
+          if(hlD<.08){
+            ch='@';r=210;g=210;b=220;alpha=.6*eSm(1-hlD/.08);
+          } else if(pn>.85&&h<.1){
+            ch=ERAMP[1];r=10;g=1;b=1;alpha=.05;
+          } else {ch=' ';r=0;g=0;b=0;alpha=0;}
+        } else if(iDist<1){
+          var iN=eClamp((iDist-pupB)/(1-pupB),0,1);
+          var th=Math.atan2(edy,edx);
+          var fiber=0;
+          fiber+=Math.sin(th*31+iN*5)*.17;
+          fiber+=Math.sin(th*19-et*.2)*.15;
+          fiber+=Math.sin(th*13+iN*7-et*.15)*.14;
+          fiber+=Math.sin(th*47+iN*3)*.09;
+          fiber+=Math.sin(th*7-iN*4+et*.08)*.11;
+          fiber+=Math.sin(th*67+iN*2)*.07;
+          if(iN>.4){
+            var od=(iN-.4)/.6;
+            fiber+=Math.sin(th*97+iN*11)*.1*od;
+            fiber+=Math.sin(th*53-iN*8+et*.1)*.08*od;
+            fiber+=Math.sin(th*83+iN*15)*.07*od;
+            fiber+=Math.cos(th*41+iN*9)*.09*od;
+            fiber+=Math.sin(th*113+iN*20)*.06*od;
+            fiber+=Math.cos(th*71-iN*13)*.05*od;
+          }
+          fiber=Math.max(0,fiber);
+          var ring=Math.sin(iN*18)*.05+Math.sin(iN*7)*.04+Math.sin(iN*25)*.03;
+          var lum=.3+.3*fiber+.12*iN+h*.04+ring;
+          if(iN<.15)lum+=(1-iN/.15)*.3;
+          if(iN>.7){
+            var limbF=(iN-.7)/.3;
+            lum*=(1-limbF*.6);
+            fiber+=Math.sin(th*131+iN*25)*.12*limbF;
+            fiber+=Math.cos(th*89-iN*18)*.1*limbF;
+          }
+          var ci3=eClamp(((lum*.55+.32)*ERAMP.length)|0,3,ERAMP.length-1);
+          ch=ERAMP[ci3];
+          r=eClamp((75+lum*140)|0,0,220);
+          g=eClamp((3+fiber*12+iN*5)|0,0,35);
+          b=eClamp((2+fiber*6+iN*3)|0,0,20);
+          alpha=.9+lum*.1;
+        } else {
+          var sN=eClamp((iDist-1)/.4,0,1);
+          var sLum=.65-sN*.2;
+          var vdx=(xn-irisX)/ERX,vdy=(yn-irisY)/ERY;
+          var vAng=Math.atan2(vdy,vdx);
+          var vDist=Math.sqrt(vdx*vdx+vdy*vdy);
+          var irisEdge=IR/ERX;
+          var eDx=(xn-EX)/ERX,eDy=(yn-EY)/ERY;
+          var eyeEdgeDist=Math.sqrt(eDx*eDx+eDy*eDy);
+          var vein=0;
+          for(var vv=0;vv<EVEIN_COUNT;vv++){
+            var da=vAng-eveinAngs[vv];
+            da=Math.atan2(Math.sin(da),Math.cos(da));
+            var wobble=Math.sin(vDist*14+eveinSeeds[vv])*(.015+vDist*.04);
+            da+=wobble;
+            var thick=.07+Math.sin(eveinSeeds[vv]*3)*.02;
+            thick*=Math.max(.25,1-(vDist-irisEdge)*.35);
+            var val=Math.max(0,1-Math.abs(da)/thick);
+            val*=val;
+            var radIn=eClamp((vDist-irisEdge)/.06,0,1);
+            var edgeFade=eClamp((1-eyeEdgeDist)/.08,0,1);
+            val*=radIn*edgeFade;
+            if(vDist>irisEdge+.08){
+              var bAng=vAng-eveinAngs[vv]+Math.sin(vDist*18+eveinSeeds[vv]*2)*.12;
+              bAng=Math.atan2(Math.sin(bAng),Math.cos(bAng));
+              var bOff=Math.sin(vDist*7+eveinSeeds[vv])*.07;
+              var bVal=Math.max(0,1-Math.abs(bAng-bOff)/(thick*.35));
+              bVal*=bVal*radIn*edgeFade*.6;
+              val=Math.max(val,bVal);
+            }
+            vein=Math.max(vein,val);
+          }
+          if(vein>.01)vein=Math.min(1,vein*(1+veinPulse*1.2)+veinPulse*.15);
+          if(sN<.06)sLum-=(1-sN/.06)*.06;
+          var ci4=eClamp((((sLum+vein*.5)*.5+.4)*ERAMP.length)|0,5,ERAMP.length-1);
+          ch=ERAMP[ci4];
+          r=eClamp((175+sLum*50)|0,0,235);
+          g=eClamp((170+sLum*45)|0,0,230);
+          b=eClamp((165+sLum*40)|0,0,225);
+          alpha=.75+sLum*.2;
+          if(vein>.02){r=Math.min(255,r+(vein*140)|0);g=Math.max(20,(g*(1-vein*.8))|0);b=Math.max(15,(b*(1-vein*.8))|0);alpha=Math.min(1,alpha+vein*.3);}
+        }
+        var lidFade=eSm(Math.min(1,Math.min(Math.max(0,dTopR),Math.max(0,dBotR))/3));
+        alpha*=lidFade;
+        if(dTopR>0&&dTopR<4){var shd=1-dTopR/4;r=(r*(1-shd*.4))|0;g=(g*(1-shd*.5))|0;b=(b*(1-shd*.5))|0;}
+      }
+      if(alpha<.01||ch===' ')continue;
+      eOcx.fillStyle='rgba('+((r|0))+','+((g|0))+','+((b|0))+','+alpha.toFixed(2)+')';
+      eOcx.fillText(ch,col*eCW,row*eCH);
+    }
+  }
+
+  // lashes
+  if(openness>.1){
+    for(var k=0;k<45;k++){
+      var lx=.1+k*.8/45;
+      var ax2=(lx-.5)/ERX;
+      if(Math.abs(ax2)>=.97)continue;
+      var s2=Math.pow(Math.max(0,1-ax2*ax2),.6);
+      var topY=EY-s2*ERY*(.06+.94*openness);
+      var lC=(lx*eCO)|0,lR=(topY*eRO)|0;
+      var len=1+(eHash(k,888)*2)|0;
+      for(var l=0;l<len;l++){
+        var lr=lR-l-1;
+        if(lr>=0&&lr<eRO&&lC>=0&&lC<eCO){
+          var a2=.18-l*.05;
+          if(a2>0){eOcx.fillStyle='rgba(8,1,1,'+a2.toFixed(2)+')';eOcx.fillText('|',lC*eCW,lr*eCH);}
+        }
+      }
+    }
+  }
+
+  // composite with chromatic aberration
+  cx.fillStyle='#000';cx.fillRect(0,0,eW,eH);
+  if(chromaPx>1){
+    var src=eOcx.getImageData(0,0,eW,eH);
+    var sd=src.data;
+    var out=cx.createImageData(eW,eH);
+    var od=out.data;
+    for(var y=0;y<eH;y++){
+      var ro=y*eW;
+      for(var x=0;x<eW;x++){
+        var i=(ro+x)*4;
+        od[i]=sd[i];
+        var gS=x+chromaPx;
+        if(gS<eW){var gi=(ro+gS)*4;od[i+1]=sd[gi+1];}
+        var bS=x-(chromaPx>>1);
+        if(bS>=0){var bi=(ro+bS)*4;od[i+2]=sd[bi+2];}
+        od[i+3]=Math.max(sd[i+3],gS<eW?sd[(ro+gS)*4+3]:0,bS>=0?sd[(ro+bS)*4+3]:0);
+      }
+    }
+    cx.putImageData(out,0,0);
+  } else {
+    cx.drawImage(eOc,0,0);
+  }
+
+  // post FX — scanlines + vignette
+  cx.fillStyle='rgba(0,0,0,0.04)';
+  for(var y2=0;y2<eH;y2+=2)cx.fillRect(0,y2,eW,1);
+  var vg=cx.createRadialGradient(eW/2,eH/2,Math.min(eW,eH)*.3,eW/2,eH/2,Math.max(eW,eH)*.62);
+  vg.addColorStop(0,'rgba(0,0,0,0)');
+  vg.addColorStop(1,'rgba(0,0,0,.35)');
+  cx.fillStyle=vg;cx.fillRect(0,0,eW,eH);
+  if(isGlitch){
+    for(var ig=0;ig<2;ig++){
+      var gy2=Math.random()*eH,bh=1+Math.random()*2;
+      cx.fillStyle='rgba(70,3,3,.03)';
+      cx.fillRect(0,gy2,eW,bh);
+    }
+  }
+
+  requestAnimationFrame(eRender);
+}
+
+// input — scoped to the eye canvas
+cv.addEventListener('mousemove',function(e){
+  var r=cv.getBoundingClientRect();
+  emx=(e.clientX-r.left)/r.width;emy=(e.clientY-r.top)/r.height;elmm=performance.now();
+});
+cv.addEventListener('touchmove',function(e){
+  e.preventDefault();
+  var r=cv.getBoundingClientRect();
+  emx=(e.touches[0].clientX-r.left)/r.width;emy=(e.touches[0].clientY-r.top)/r.height;elmm=performance.now();
+},{passive:false});
+cv.addEventListener('touchstart',function(e){
+  var r=cv.getBoundingClientRect();
+  emx=(e.touches[0].clientX-r.left)/r.width;emy=(e.touches[0].clientY-r.top)/r.height;elmm=performance.now();
+});
+cv.addEventListener('click',function(){
+  var now=performance.now();
+  if(now-elastBlinkCmd<300)return;
+  elastBlinkCmd=now;eblinkT=0;
+});
+cv.addEventListener('touchend',function(e){
+  if(e.changedTouches.length===1){
+    var now=performance.now();
+    if(now-elastBlinkCmd<300)return;
+    elastBlinkCmd=now;eblinkT=0;
+  }
+});
+
+window.addEventListener('resize',eResize);
+eResize();
+requestAnimationFrame(eRender);
+})();
 </script>
 </body>
 </html>
