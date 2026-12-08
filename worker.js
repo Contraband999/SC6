@@ -1,4 +1,4 @@
-// SC6 Redirect Tracker Worker — v2.0.58
+// SC6 Redirect Tracker Worker — v2.0.59
 // Deploy at: media.sharelink-1.workers.dev
 
 const SC6_VERSION = '2.0.58';
