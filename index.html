@@ -137,7 +137,7 @@ input.shake{animation:quake .25s ease 2}
 
 /* ── Crimson Eye ── */
 .eye-wrap{display:flex;justify-content:center;margin:24px auto 8px;width:100%;max-width:380px;padding:0 8px}
-.eye-wrap canvas{width:100%;height:auto;display:block;cursor:crosshair;outline:none;border:none;-webkit-tap-highlight-color:transparent;background:#04040a}
+.eye-wrap canvas{width:100%;height:auto;display:block;cursor:crosshair;outline:none;border:none;-webkit-tap-highlight-color:transparent}
 .eye-fullscreen{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:99999!important;background:#04040a!important;cursor:none!important;touch-action:none!important}
 @keyframes eye-enter{0%{opacity:0;transform:scale(.85)}100%{opacity:1;transform:scale(1)}}
 .eye-wrap{animation:eye-enter .8s cubic-bezier(.22,1,.36,1) both}
@@ -431,7 +431,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.55</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.56</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -6954,14 +6954,12 @@ function eRender(now){
       var h=eHash(col,row);
 
       if(!inEye){
-        var distEye=Math.sqrt(dx*dx*4+dy*dy*6);
+        // only render lid edge pixels (thin outline), skip all outer skin
         var distLid=99;
         if(Math.abs(ax)<1&&yn<topLid)distLid=(topLid-yn)*eRO;
         else if(Math.abs(ax)<1&&yn>botLid)distLid=(yn-botLid)*eRO;
-        var skinB=0;
-        if(distLid<15){var w=Math.max(0,1-distLid/15);skinB=w*w*.4+(ecreases[idx]||0)*.25;}
-        if(distLid<10&&distLid>=0){
-          var arcW=Math.max(0,1-distLid/10);
+        if(distLid<3&&distLid>=0){
+          var arcW=Math.max(0,1-distLid/3);
           var cF=Math.min(1,(1-Math.abs(ax))*5);
           var lW=arcW*cF;
           if(lW>.05){
@@ -6969,22 +6967,10 @@ function eRender(now){
             ch=ERAMP[ci];
             var wv=eClamp((80+lW*170)|0,0,250);
             r=wv;g=wv;b=wv;
-            alpha=.3+lW*.65;
-            if(distLid<1.5){r=Math.min(255,wv+30);g=(wv*.45)|0;b=(wv*.4)|0;}
-          } else {
-            ch=ERAMP[Math.max(1,eClamp(((skinB*.3+.04)*ERAMP.length)|0,0,3))];
-            r=45+(h*30)|0;g=2+(h*3)|0;b=2+(h*2)|0;
-            alpha=.12+skinB*.3+h*.06;
-          }
-        } else {
-          var bgB=.03+Math.max(0,.12-distEye*.04)+skinB*.15;
-          if(eRage>.2)bgB+=eRage*.06;
-          var ci2=Math.max(1,eClamp(((bgB*.5+h*.12+.06)*ERAMP.length)|0,1,5));
-          ch=ERAMP[ci2];
-          r=45+(h*40)|0;g=2+(h*3)|0;b=2+(h*3)|0;
-          alpha=.12+bgB*.5+h*.12;
-          if(eRage>.1){r=Math.min(140,r+(eRage*40)|0);alpha+=eRage*.06;}
-        }
+            alpha=(.3+lW*.65)*arcW;
+            if(distLid<1){r=Math.min(255,wv+30);g=(wv*.45)|0;b=(wv*.4)|0;}
+          } else {continue;}
+        } else {continue;}
       } else {
         var edx=xn-irisX,edy=yn-irisY;
         var ndx=edx/(IR*.92),ndy=edy/(IR*.7);
