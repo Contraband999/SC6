@@ -137,7 +137,8 @@ input.shake{animation:quake .25s ease 2}
 
 /* ── Crimson Eye ── */
 .eye-wrap{display:flex;justify-content:center;margin:24px auto 8px;width:100%;max-width:380px;padding:0 8px}
-.eye-wrap canvas{width:100%;height:auto;display:block;cursor:crosshair;outline:none;border:none;-webkit-tap-highlight-color:transparent}
+.eye-wrap canvas{width:100%;height:auto;display:block;cursor:crosshair;outline:none;border:none;-webkit-tap-highlight-color:transparent;background:#04040a}
+.eye-fullscreen{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:99999!important;background:#04040a!important;cursor:none!important;touch-action:none!important}
 @keyframes eye-enter{0%{opacity:0;transform:scale(.85)}100%{opacity:1;transform:scale(1)}}
 .eye-wrap{animation:eye-enter .8s cubic-bezier(.22,1,.36,1) both}
 
@@ -430,7 +431,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.52</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.53</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -6824,14 +6825,31 @@ function eRender(now){
 
   // RAGE phases
   if(eRagePhase===3){
-    cx.clearRect(0,0,eW,eH);
-    // decay lunge & rage during gone phase so eye returns normal
+    // fullscreen takeover — glitchy static
+    cx.fillStyle='#04040a';cx.fillRect(0,0,eW,eH);
+    var goneElapsed=(now-eGoneUntil+30000)/1000;
+    // static noise flickers
+    if(Math.random()<.3+Math.min(goneElapsed*.02,.4)){
+      for(var si=0;si<Math.min(8+goneElapsed*2,40);si++){
+        var sx=Math.random()*eW,sy=Math.random()*eH;
+        var sw=2+Math.random()*6,sh=1+Math.random()*2;
+        var sv=Math.random()*.08;
+        cx.fillStyle='rgba(192,0,14,'+sv.toFixed(2)+')';
+        cx.fillRect(sx,sy,sw,sh);
+      }
+    }
+    // occasional scan line
+    if(Math.random()<.1){
+      var sly=(Math.random()*eH)|0;
+      cx.fillStyle='rgba(192,0,14,0.03)';cx.fillRect(0,sly,eW,1);
+    }
+    // decay state so eye returns normal
     elungeTarget=0;
     elungeAmt+=(0-elungeAmt)*Math.min(1,dt*2.5);
     eRage=Math.max(0,eRage-dt*.4);
     eirisSlitTarget=0;
     eirisSlitAmt+=(0-eirisSlitAmt)*Math.min(1,dt*2);
-    if(now>eGoneUntil){eRagePhase=0;eRage=0;eClickTimes=[];elungeAmt=0;eirisSlitAmt=0;eResetAudio();}
+    if(now>eGoneUntil){eRagePhase=0;eRage=0;eClickTimes=[];elungeAmt=0;eirisSlitAmt=0;eResetAudio();cv.classList.remove('eye-fullscreen');cv.width=380;cv.height=210;eResize();document.body.style.overflow='';}
     requestAnimationFrame(eRender);return;
   }
   if(eRagePhase===0)eRage=Math.max(0,eRage-dt*.15);
@@ -6846,7 +6864,7 @@ function eRender(now){
     eRage=Math.min(1,.7+el2*.2);
     etgx=.5+Math.sin(et*90)*.04*eRage+Math.sin(et*130)*.02;
     etgy=.5+Math.cos(et*110)*.03*eRage+Math.cos(et*170)*.015;
-    if(el2>2.5){eRagePhase=3;eGoneUntil=now+15000;eStopRageAudio();}
+    if(el2>2.5){eRagePhase=3;eGoneUntil=now+30000;eStopRageAudio();cv.classList.add('eye-fullscreen');cv.width=window.innerWidth;cv.height=window.innerHeight;eResize();document.body.style.overflow='hidden';}
   }
 
   var openProgress=eSm(eClamp(et/2.5,0,1));
