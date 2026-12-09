@@ -414,7 +414,6 @@ ul.devlist li:hover{
 <button onclick="location.reload()" title="Refresh" style="position:absolute;top:12px;right:14px;z-index:10;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:5px 9px;font-size:.75rem;color:rgba(255,255,255,.35);cursor:pointer;line-height:1;transition:background .2s,color .2s,border-color .2s" onmouseover="this.style.background='rgba(192,0,14,.1)';this.style.color='#ff3333';this.style.borderColor='rgba(192,0,14,.35)'" onmouseout="this.style.background='rgba(255,255,255,.04)';this.style.color='rgba(255,255,255,.35)';this.style.borderColor='rgba(255,255,255,.1)'">↺</button>
 <div id="homeScanBeam" aria-hidden="true"></div>
   <div class="eye-wrap"><canvas id="eyeCv" width="380" height="210"></canvas></div>
-  <canvas id="bloodOverlay" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:6"></canvas>
   <div style="display:flex;flex-direction:column;align-items:center;gap:5px;margin-bottom:28px">
     <div class="sc6-title" style="font-size:2rem;font-weight:800;letter-spacing:.18em;color:#fff;text-shadow:0 0 20px rgba(255,255,255,.35),0 0 60px rgba(192,0,14,.2)">SC6</div>
     <div style="display:flex;align-items:center;gap:10px;width:100%">
@@ -422,7 +421,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.60</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.61</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -6748,10 +6747,6 @@ var eirisSlitAmt=0,eirisSlitTarget=0,elastSlitTime=0;
 var elungeAmt=0,elungeTarget=0,elastLungeTime=performance.now()/1000;
 var ebeats;
 var ERAMP=' .`:;-=+*#%&@';
-// blood state
-var eBloodDrops=[],eBloodSplatters=[],eLastDropTime=0;
-// page-level blood overlay
-var eBloodOv,eBloodOvCtx,ePageDrops=[],ePageSplatters=[];
 // scary behavior state
 var eStartleAmt=0,eStartleTarget=0,eLastStartle=0;
 var eRollAmt=0,eRollTarget=0,eLastRoll=0;
@@ -7071,92 +7066,6 @@ function eRender(now){
     }
   }
 
-  // === BLOOD TEARS — spawn & update (thicker, more frequent) ===
-  if(openness>.5&&et-eLastDropTime>1.5+eHash((et*10)|0,777)*3){
-    eLastDropTime=et;
-    var bside=eHash((et*100)|0,333)<.55?.35:.65;
-    bside+=(eHash((et*100)|0,444)-.5)*.06;
-    var bax=(bside-.5)/ERX;
-    var bs=Math.pow(Math.max(0,1-bax*bax),.6);
-    var blidY=EY+bs*ERY*(.1+.9*openness);
-    var bdrift=(bside<.5?-1:1)*.4;
-    // main thick drop
-    eBloodDrops.push({x:bside*eW,y:blidY*eH,vy:6+eHash((et*100)|0,555)*10,vx:bdrift+(eHash((et*100)|0,666)-.5)*.3,alpha:.95,stuck:eHash((et*100)|0,777)<.35,stuckTime:1.5+eHash((et*100)|0,888)*3,stuckTimer:0,thick:1});
-    // secondary drop for thickness
-    eBloodDrops.push({x:(bside+(.5-bside)*.04)*eW+eCW,y:(blidY+.005)*eH,vy:5+eHash((et*100)|0,111)*8,vx:bdrift+(eHash((et*100)|0,222)-.5)*.2,alpha:.85,stuck:eHash((et*100)|0,112)<.3,stuckTime:1+eHash((et*100)|0,113)*2,stuckTimer:0,thick:1});
-    // occasional third stream
-    if(eHash((et*100)|0,999)<.4){
-      eBloodDrops.push({x:(bside-.01+eHash((et*100)|0,114)*.02)*eW,y:(blidY+.015)*eH,vy:4+eHash((et*100)|0,115)*6,vx:bdrift*1.3,alpha:.75,stuck:eHash((et*100)|0,116)<.4,stuckTime:2+eHash((et*100)|0,117)*3,stuckTimer:0,thick:0});
-    }
-  }
-  for(var bi=eBloodDrops.length-1;bi>=0;bi--){
-    var bd=eBloodDrops[bi];
-    if(bd.stuck&&bd.stuckTimer<bd.stuckTime){bd.stuckTimer+=dt;bd.vy=.6+Math.sin(et*1.5+bi)*.3;}
-    else{bd.stuck=false;bd.vy=Math.min(bd.vy+dt*16,50);}
-    bd.y+=bd.vy*dt;bd.x+=bd.vx*dt;bd.vx*=.997;
-    if(Math.random()<.7){
-      var btw=Math.random()<.4?1:0;
-      eBloodSplatters.push({x:bd.x+(Math.random()-.5)*3,y:bd.y,ch:'|',alpha:bd.alpha*.55,vy:.12+Math.random()*.08,life:1});
-      if(btw){eBloodSplatters.push({x:bd.x+eCW+(Math.random()-.5)*2,y:bd.y,ch:':',alpha:bd.alpha*.3,vy:.1+Math.random()*.06,life:1});}
-    }
-    if(bd.y>=eH-4){
-      var bsc=7+(Math.random()*9)|0;
-      for(var bs2=0;bs2<bsc;bs2++){eBloodSplatters.push({x:bd.x+(Math.random()-.5)*50,y:eH-(3+Math.random()*14),ch:'.,;:*#@%&!'.charAt((Math.random()*10)|0),alpha:.6+Math.random()*.4,vy:0,life:2});}
-      // spawn page-level blood drop that falls onto page elements
-      var cvRect=cv.getBoundingClientRect();
-      var pxX=cvRect.left+(bd.x/eW)*cvRect.width;
-      var pxY=cvRect.bottom;
-      ePageDrops.push({x:pxX,y:pxY,vy:40+Math.random()*80,vx:(Math.random()-.5)*8,alpha:.85+Math.random()*.15,r:2.5+Math.random()*3});
-      if(bd.thick){ePageDrops.push({x:pxX+2+Math.random()*4,y:pxY+Math.random()*3,vy:30+Math.random()*60,vx:(Math.random()-.5)*5,alpha:.7+Math.random()*.2,r:2+Math.random()*2.5});}
-      eBloodDrops.splice(bi,1);
-    }
-  }
-  for(var bj=eBloodSplatters.length-1;bj>=0;bj--){
-    var bsp=eBloodSplatters[bj];
-    if(bsp.life===1){bsp.y+=bsp.vy;bsp.alpha-=dt*.01;if(bsp.alpha<=0){eBloodSplatters.splice(bj,1);continue;}
-      if(bsp.y>=eH-2){bsp.life=2;bsp.vy=0;bsp.y=eH-(2+Math.random()*5);bsp.ch='.,;:'.charAt((Math.random()*4)|0);bsp.alpha=Math.max(.15,bsp.alpha*.5);}
-    }
-  }
-  // cap splatter count
-  if(eBloodSplatters.length>300)eBloodSplatters.splice(0,eBloodSplatters.length-300);
-
-  // render blood on offscreen canvas (gets chromatic aberration)
-  eOcx.font=eCH+'px "Courier New",monospace';
-  for(var bk=0;bk<eBloodSplatters.length;bk++){
-    var sp2=eBloodSplatters[bk];
-    var bxn=sp2.x/eW,byn=sp2.y/eH,bax2=(bxn-.5)/ERX;
-    if(Math.abs(bax2)<1){
-      var bs3=Math.pow(Math.max(0,1-bax2*bax2),.6);
-      var bTop=EY-bs3*ERY*(.06+.94*openness);
-      var bBot=EY+bs3*ERY*(.1+.9*openness);
-      if(!(byn>bTop&&byn<bBot)&&byn>EY-bs3*ERY&&byn<EY+bs3*ERY)continue;
-    }
-    var br2=sp2.life===2?130:155,bg2=sp2.life===2?5:10,bb2=sp2.life===2?3:5;
-    eOcx.fillStyle='rgba('+br2+','+bg2+','+bb2+','+sp2.alpha.toFixed(2)+')';
-    eOcx.fillText(sp2.ch,sp2.x,sp2.y);
-  }
-  for(var bl=0;bl<eBloodDrops.length;bl++){
-    var bd2=eBloodDrops[bl];
-    var dxn=bd2.x/eW,dyn=bd2.y/eH,dax2=(dxn-.5)/ERX;
-    if(Math.abs(dax2)<1){
-      var ds2=Math.pow(Math.max(0,1-dax2*dax2),.6);
-      var dTop=EY-ds2*ERY*(.06+.94*openness);
-      var dBot=EY+ds2*ERY*(.1+.9*openness);
-      if(!(dyn>dTop&&dyn<dBot)&&dyn>EY-ds2*ERY&&dyn<EY+ds2*ERY)continue;
-    }
-    var dr2=170+(Math.random()*40)|0;
-    eOcx.fillStyle='rgba('+dr2+',8,4,'+bd2.alpha.toFixed(2)+')';
-    // thick blood core — 3 chars wide, 3 tall
-    eOcx.fillText('@',bd2.x,bd2.y);eOcx.fillText('#',bd2.x+eCW,bd2.y);eOcx.fillText('@',bd2.x-eCW,bd2.y);
-    eOcx.fillText('#',bd2.x,bd2.y-eCH);eOcx.fillText('%',bd2.x+eCW,bd2.y-eCH);
-    eOcx.fillText(bd2.stuck?'@':'#',bd2.x,bd2.y-eCH*2);
-    if(bd2.vy>12){eOcx.fillText('!',bd2.x,bd2.y+eCH);eOcx.fillText('@',bd2.x+eCW,bd2.y+eCH);eOcx.fillText(':',bd2.x-eCW,bd2.y+eCH);}
-    eOcx.fillStyle='rgba('+dr2+',8,4,'+(bd2.alpha*.5).toFixed(2)+')';
-    eOcx.fillText(':',bd2.x-eCW*2,bd2.y);eOcx.fillText(':',bd2.x+eCW*2,bd2.y);
-    eOcx.fillText('|',bd2.x,bd2.y+eCH*2);
-    eOcx.fillText('.',bd2.x-eCW,bd2.y-eCH);eOcx.fillText('.',bd2.x+eCW*2,bd2.y-eCH);
-  }
-
   // composite with chromatic aberration — TRANSPARENT
   cx.clearRect(0,0,eW,eH);
   if(chromaPx>1){
@@ -7228,56 +7137,6 @@ function eRender(now){
         eDrones[di].g.gain.setTargetAtTime(eDrones[di].vol*1.4,n,.06);
         eDrones[di].g.gain.setTargetAtTime(eDrones[di].vol,n+.1,.25);
       }
-    }
-  }
-
-  // === PAGE BLOOD OVERLAY — drips below the eye onto page ===
-  if(!eBloodOv){
-    eBloodOv=document.getElementById('bloodOverlay');
-    if(eBloodOv){eBloodOvCtx=eBloodOv.getContext('2d');}
-  }
-  if(eBloodOv&&eBloodOvCtx){
-    var homeEl=document.getElementById('home');
-    if(homeEl){
-      var hw=homeEl.offsetWidth,hh=homeEl.offsetHeight;
-      if(eBloodOv.width!==hw*2||eBloodOv.height!==hh*2){eBloodOv.width=hw*2;eBloodOv.height=hh*2;eBloodOv.style.width=hw+'px';eBloodOv.style.height=hh+'px';eBloodOvCtx.scale(2,2);}
-    }
-    eBloodOvCtx.clearRect(0,0,eBloodOv.width,eBloodOv.height);
-    // update page drops
-    for(var pi=ePageDrops.length-1;pi>=0;pi--){
-      var pd=ePageDrops[pi];
-      pd.vy+=dt*220;pd.y+=pd.vy*dt;pd.x+=pd.vx*dt;pd.vx*=.995;
-      // trail splatters
-      if(Math.random()<.6){ePageSplatters.push({x:pd.x+(Math.random()-.5)*4,y:pd.y,r:1+Math.random()*1.5,alpha:pd.alpha*.6});}
-      var homeRect=document.getElementById('home').getBoundingClientRect();
-      if(pd.y>homeRect.bottom-10){
-        var spc=4+(Math.random()*6)|0;
-        for(var sp=0;sp<spc;sp++){ePageSplatters.push({x:pd.x+(Math.random()-.5)*30,y:pd.y-(Math.random()*8),r:1.5+Math.random()*3,alpha:.5+Math.random()*.4});}
-        ePageDrops.splice(pi,1);
-      }
-    }
-    if(ePageSplatters.length>500)ePageSplatters.splice(0,ePageSplatters.length-500);
-    // fade splatters slowly
-    for(var pj=ePageSplatters.length-1;pj>=0;pj--){
-      ePageSplatters[pj].alpha-=dt*.008;
-      if(ePageSplatters[pj].alpha<=0)ePageSplatters.splice(pj,1);
-    }
-    // render page blood
-    var homeRect2=document.getElementById('home').getBoundingClientRect();
-    for(var pk=0;pk<ePageDrops.length;pk++){
-      var pd2=ePageDrops[pk];
-      var lx=pd2.x-homeRect2.left,ly=pd2.y-homeRect2.top;
-      eBloodOvCtx.beginPath();eBloodOvCtx.arc(lx,ly,pd2.r,0,Math.PI*2);
-      eBloodOvCtx.fillStyle='rgba(140,5,2,'+pd2.alpha.toFixed(2)+')';eBloodOvCtx.fill();
-      // elongated trail
-      eBloodOvCtx.beginPath();eBloodOvCtx.ellipse(lx,ly-pd2.r*2,pd2.r*.7,pd2.r*3,0,0,Math.PI*2);
-      eBloodOvCtx.fillStyle='rgba(120,4,2,'+(pd2.alpha*.5).toFixed(2)+')';eBloodOvCtx.fill();
-    }
-    for(var pl=0;pl<ePageSplatters.length;pl++){
-      var ps=ePageSplatters[pl];
-      var slx=ps.x-homeRect2.left,sly=ps.y-homeRect2.top;
-      eBloodOvCtx.beginPath();eBloodOvCtx.arc(slx,sly,ps.r,0,Math.PI*2);
-      eBloodOvCtx.fillStyle='rgba(130,5,3,'+ps.alpha.toFixed(2)+')';eBloodOvCtx.fill();
     }
   }
 
