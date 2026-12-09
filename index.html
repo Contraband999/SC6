@@ -753,15 +753,19 @@ function drawIntro(now){
     var logoStartY=cy;
     var logoEndY=H*.52;
     var logoY=logoStartY+(logoEndY-logoStartY)*eased;
-    var logoSize=90+(32-90)*eased;
+    // match actual CSS 2rem + letter-spacing .18em visually on canvas
+    var actualSize=Math.max(36,W*.085);
+    var logoSize=90+(actualSize-90)*eased;
     var logoA=Math.min(1,slideE/.3);
     if(elapsed>P_FLASH-.3)logoA=Math.max(0,1-(elapsed-P_FLASH+.3)/.3);
     ctx.font='800 '+logoSize+'px "Manrope",sans-serif';
     ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.letterSpacing=Math.round(logoSize*.18)+'px';
     ctx.fillStyle='rgba(255,255,255,'+logoA.toFixed(2)+')';
     ctx.shadowColor='rgba(192,0,14,'+(0.3*logoA).toFixed(2)+')';
     ctx.shadowBlur=20;
     ctx.fillText('SC6',cx,logoY);
+    ctx.letterSpacing='0px';
     ctx.shadowBlur=0;ctx.shadowColor='transparent';
 
     // morph: circle → exact eye shape
@@ -872,7 +876,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.65</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.66</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
