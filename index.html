@@ -418,145 +418,324 @@ var W,H,dpr;
 function resize(){dpr=window.devicePixelRatio||1;W=window.innerWidth;H=window.innerHeight;ic.width=W*dpr;ic.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);}
 resize();window.addEventListener('resize',resize);
 
+// terminal login lines
+var termLines=[
+  {text:'> INITIATING SC6 PROTOCOL...',delay:0},
+  {text:'> CONNECTING TO SECURE CHANNEL...',delay:.6},
+  {text:'> VALIDATING CREDENTIALS...',delay:1.2},
+  {text:'> EXECUTE: sc6_login --mode=operator',delay:1.9},
+  {text:'> ACCESS GRANTED',delay:2.7,color:'#00ff66'},
+  {text:'> LOADING SC6 INTERFACE...',delay:3.2},
+  {text:'',delay:3.8}
+];
+var termCharIdx=[];
+for(var tli=0;tli<termLines.length;tli++)termCharIdx.push(0);
+
 // SC6 keywords
 var keywords=['CONTROL','TRACKER','REDIRECT','DEVICE','SCAN','OPERATOR','TRAPS','FIREBASE','MONITOR','SHADOW','SIGNAL','CIPHER'];
 var codeChars='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789{}[]();:=<>./+-*&|!?#@$%^~_';
+
 // code rain columns
 var cols=Math.ceil(W/14);
 var codeDrops=[];
-for(var i=0;i<cols;i++)codeDrops.push({y:Math.random()*H,speed:40+Math.random()*80,chars:[]});
+for(var i=0;i<cols;i++)codeDrops.push({y:Math.random()*H,speed:40+Math.random()*80});
 
-// timing
-var t0=performance.now();
-var PHASE_CODE=0,PHASE_KEYWORDS=1.2,PHASE_SPIN=4.0,PHASE_SLIDE=6.5,PHASE_OUTLINE=7.8,PHASE_FLASH=9.0,PHASE_END=9.8;
+// particles for effects
+var particles=[];
+function spawnParticles(x,y,count,color){
+  for(var pi=0;pi<count;pi++){
+    var ang=Math.random()*Math.PI*2;
+    var spd=30+Math.random()*120;
+    particles.push({x:x,y:y,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,life:1,color:color,size:1+Math.random()*2});
+  }
+}
+
+// glitch scanlines
+var glitchLines=[];
+for(var gi=0;gi<8;gi++)glitchLines.push({y:Math.random()*H,h:1+Math.random()*3,speed:200+Math.random()*400,alpha:0});
+
+// timing — extended with terminal phase
+var P_TERM=0,P_TERM_END=4.0;
+var P_CODE=4.0,P_SC6=4.5,P_KW=5.5,P_SPIN=8.0,P_SLIDE=10.2,P_MORPH=11.5,P_FLASH=12.8,P_END=13.6;
 var introOver=false;
-var skipped=false;
 
-// skip on click/tap
-function skipIntro(){if(!skipped){skipped=true;}}
-ic.addEventListener('click',skipIntro);
-ic.addEventListener('touchstart',skipIntro,{passive:true});
+// intro is unskippable — plays fully every time
 
-// keyword positions (around circle)
+// keyword data
 var kwData=[];
 for(var ki=0;ki<keywords.length;ki++){
   var ang=(ki/keywords.length)*Math.PI*2-Math.PI/2;
-  kwData.push({word:keywords[ki],angle:ang,alpha:0,appeared:false});
+  kwData.push({word:keywords[ki],angle:ang});
 }
 
+// eye shape path (matches the real eye: shape = pow(max(0,1-ax*ax),.6))
+function eyeShapePath(ecx,ecy,erx,ery,steps){
+  var pts=[];
+  // top lid left to right
+  for(var si=0;si<=steps;si++){
+    var t=si/steps;
+    var ax=(t*2-1);
+    var shape=Math.pow(Math.max(0,1-ax*ax),.6);
+    pts.push({x:ecx+ax*erx,y:ecy-shape*ery});
+  }
+  // bottom lid right to left
+  for(var si2=steps;si2>=0;si2--){
+    var t2=si2/steps;
+    var ax2=(t2*2-1);
+    var shape2=Math.pow(Math.max(0,1-ax2*ax2),.6);
+    pts.push({x:ecx+ax2*erx,y:ecy+shape2*ery});
+  }
+  return pts;
+}
+
+function drawEyeOutline(ecx,ecy,erx,ery,alpha,lw){
+  var pts=eyeShapePath(ecx,ecy,erx,ery,60);
+  if(pts.length<2)return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x,pts[0].y);
+  for(var ei=1;ei<pts.length;ei++)ctx.lineTo(pts[ei].x,pts[ei].y);
+  ctx.closePath();
+  ctx.strokeStyle='rgba(192,0,14,'+Math.min(1,alpha).toFixed(2)+')';
+  ctx.lineWidth=lw||2.5;
+  ctx.shadowColor='rgba(192,0,14,'+(Math.min(1,alpha)*0.7).toFixed(2)+')';
+  ctx.shadowBlur=25;
+  ctx.stroke();
+  ctx.shadowBlur=0;ctx.shadowColor='transparent';
+}
+
+// lerp circle->eye shape
+function drawMorphShape(ecx,ecy,circR,erx,ery,morph,alpha){
+  var steps=60;
+  ctx.beginPath();
+  for(var mi=0;mi<=steps*2;mi++){
+    var t=mi/(steps*2);
+    var circAng=t*Math.PI*2-Math.PI/2;
+    // circle point
+    var cPx=ecx+Math.cos(circAng)*circR;
+    var cPy=ecy+Math.sin(circAng)*circR;
+    // eye point
+    var idx=mi<=steps?mi:(steps*2-mi);
+    var isBottom=mi>steps;
+    var ax2=(idx/steps)*2-1;
+    var shape2=Math.pow(Math.max(0,1-ax2*ax2),.6);
+    var ePx=ecx+ax2*erx;
+    var ePy=isBottom?ecy+shape2*ery:ecy-shape2*ery;
+    var px=cPx+(ePx-cPx)*morph;
+    var py=cPy+(ePy-cPy)*morph;
+    if(mi===0)ctx.moveTo(px,py);
+    else ctx.lineTo(px,py);
+  }
+  ctx.closePath();
+  ctx.strokeStyle='rgba(192,0,14,'+Math.min(1,alpha).toFixed(2)+')';
+  ctx.lineWidth=2.5;
+  ctx.shadowColor='rgba(192,0,14,'+(Math.min(1,alpha)*0.7).toFixed(2)+')';
+  ctx.shadowBlur=25;
+  ctx.stroke();
+  ctx.shadowBlur=0;ctx.shadowColor='transparent';
+}
+
+var lastNow=0;
 function drawIntro(now){
   if(introOver)return;
-  var elapsed=(now-t0)/1000;
-  if(skipped)elapsed=Math.max(elapsed,PHASE_END);
+  var realDt=lastNow?(now-lastNow)/1000:.016;
+  if(realDt>.1)realDt=.016;
+  lastNow=now;
+  var elapsed=(now-(t0||now))/1000;
+  if(!t0)t0=now;
+  // intro plays fully — no skip
 
   ctx.clearRect(0,0,W,H);
   ctx.fillStyle='#04040a';
   ctx.fillRect(0,0,W,H);
 
   var cx=W/2,cy=H/2;
-  var dt=1/60;
 
-  // ── Phase 1: Scrolling code background ──
-  if(elapsed<PHASE_SLIDE+1){
-    var codeAlpha=1;
-    if(elapsed>PHASE_SPIN+1)codeAlpha=Math.max(0,1-(elapsed-PHASE_SPIN-1)/1.5);
+  // ══════════ PHASE 0: RED TERMINAL LOGIN ══════════
+  if(elapsed<P_TERM_END+0.5){
+    var termAlpha=1;
+    if(elapsed>P_TERM_END)termAlpha=Math.max(0,1-(elapsed-P_TERM_END)/0.5);
+
+    // CRT scanline effect
+    for(var sy=0;sy<H;sy+=3){
+      ctx.fillStyle='rgba(0,0,0,'+(0.08*termAlpha).toFixed(3)+')';
+      ctx.fillRect(0,sy,W,1);
+    }
+
+    // terminal text
+    ctx.font='600 '+Math.min(W*.032,14)+'px "Courier New",monospace';
+    ctx.textAlign='left';ctx.textBaseline='top';
+    var lineH=Math.min(W*.05,22);
+    var startY=cy-termLines.length*lineH/2;
+
+    for(var tl=0;tl<termLines.length;tl++){
+      var line=termLines[tl];
+      if(elapsed<line.delay)continue;
+      var lineElapsed=elapsed-line.delay;
+      var charsToShow=Math.min(line.text.length,Math.floor(lineElapsed*45));
+      var shown=line.text.substring(0,charsToShow);
+      var lineColor=line.color||'#c0000e';
+      var la=Math.min(1,lineElapsed/.3)*termAlpha;
+
+      // typing cursor blink
+      var cursorOn=charsToShow<line.text.length&&Math.sin(elapsed*8)>0;
+
+      ctx.fillStyle=lineColor.replace(')',','+la.toFixed(2)+')').replace('rgb','rgba');
+      if(lineColor[0]==='#'){
+        var hr=parseInt(lineColor.substr(1,2),16);
+        var hg=parseInt(lineColor.substr(3,2),16);
+        var hb=parseInt(lineColor.substr(5,2),16);
+        ctx.fillStyle='rgba('+hr+','+hg+','+hb+','+la.toFixed(2)+')';
+      }
+      ctx.shadowColor=ctx.fillStyle;
+      ctx.shadowBlur=8;
+      ctx.fillText(shown,cx-W*.35,startY+tl*lineH);
+
+      if(cursorOn){
+        var cursorX=cx-W*.35+ctx.measureText(shown).width;
+        ctx.fillRect(cursorX,startY+tl*lineH,2,lineH*.8);
+      }
+      ctx.shadowBlur=0;ctx.shadowColor='transparent';
+
+      // "ACCESS GRANTED" gets a flash pulse
+      if(line.color==='#00ff66'&&charsToShow>=line.text.length&&lineElapsed<1.5){
+        var pulseA=Math.sin(lineElapsed*12)*.15*Math.max(0,1-lineElapsed/1.5)*termAlpha;
+        if(pulseA>0){
+          ctx.fillStyle='rgba(0,255,100,'+pulseA.toFixed(3)+')';
+          ctx.fillRect(0,startY+tl*lineH-2,W,lineH+4);
+        }
+      }
+    }
+
+    // random glitch flickers during terminal
+    if(Math.random()<.03*termAlpha){
+      ctx.fillStyle='rgba(192,0,14,'+(0.04+Math.random()*.06).toFixed(3)+')';
+      var gy=Math.random()*H;
+      ctx.fillRect(0,gy,W,2+Math.random()*4);
+    }
+  }
+
+  // ══════════ CODE RAIN (behind SC6+keywords) ══════════
+  if(elapsed>P_CODE&&elapsed<P_SLIDE+1){
+    var codeIn=Math.min(1,(elapsed-P_CODE)/0.8);
+    var codeOut=elapsed>P_SPIN+1?Math.max(0,1-(elapsed-P_SPIN-1)/1.5):1;
+    var codeAlpha=codeIn*codeOut;
     ctx.font='12px "Courier New",monospace';
     for(var ci=0;ci<codeDrops.length;ci++){
       var cd=codeDrops[ci];
-      cd.y+=cd.speed*dt;
+      cd.y+=cd.speed*realDt;
       if(cd.y>H+20)cd.y=-20;
-      var brightness=Math.floor(15+Math.random()*25);
-      ctx.fillStyle='rgba('+brightness+','+Math.floor(brightness*.4)+','+Math.floor(brightness*.3)+','+(.15*codeAlpha).toFixed(2)+')';
-      var ch=codeChars[Math.floor(Math.random()*codeChars.length)];
-      ctx.fillText(ch,ci*14,cd.y);
-      // trail
+      // red-tinted code rain
+      var br=Math.floor(100+Math.random()*80);
+      ctx.fillStyle='rgba('+br+','+Math.floor(br*.15)+','+Math.floor(br*.1)+','+(.18*codeAlpha).toFixed(3)+')';
+      ctx.fillText(codeChars[Math.floor(Math.random()*codeChars.length)],ci*14,cd.y);
       for(var ti=1;ti<6;ti++){
-        var ta=(.15-.025*ti)*codeAlpha;
+        var ta=(.14-.024*ti)*codeAlpha;
         if(ta>0){
-          ctx.fillStyle='rgba('+brightness+','+Math.floor(brightness*.3)+','+Math.floor(brightness*.2)+','+ta.toFixed(3)+')';
+          ctx.fillStyle='rgba('+Math.floor(br*.7)+','+Math.floor(br*.1)+','+Math.floor(br*.05)+','+ta.toFixed(3)+')';
           ctx.fillText(codeChars[Math.floor(Math.random()*codeChars.length)],ci*14,cd.y-ti*16);
         }
       }
     }
   }
 
-  // ── Phase 2: SC6 title centered ──
-  if(elapsed<PHASE_SLIDE+0.5){
-    var sc6Alpha=Math.min(1,elapsed/0.8);
-    if(elapsed>PHASE_SLIDE)sc6Alpha=Math.max(0,1-(elapsed-PHASE_SLIDE)/0.5);
-    var sc6Size=Math.min(W*.2,80);
-    ctx.font='800 '+sc6Size+'px "Manrope",sans-serif';
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle='rgba(255,255,255,'+sc6Alpha.toFixed(2)+')';
-    ctx.shadowColor='rgba(192,0,14,'+(0.5*sc6Alpha).toFixed(2)+')';
-    ctx.shadowBlur=30;
-    ctx.fillText('SC6',cx,cy);
-    ctx.shadowBlur=60;
-    ctx.shadowColor='rgba(255,255,255,'+(0.15*sc6Alpha).toFixed(2)+')';
-    ctx.fillText('SC6',cx,cy);
-    ctx.shadowBlur=0;ctx.shadowColor='transparent';
-  }
-
-  // ── Phase 3: Keywords appear in circle ──
-  var circleR=Math.min(W,H)*.28;
-  if(elapsed>PHASE_KEYWORDS&&elapsed<PHASE_SLIDE+0.5){
-    var kwElapsed=elapsed-PHASE_KEYWORDS;
-    var spinSpeed=0;
-    var spinAngle=0;
-    var kwAlpha=1;
-
-    if(elapsed>PHASE_SPIN){
-      var spinE=elapsed-PHASE_SPIN;
-      spinSpeed=spinE*spinE*0.8;
-      spinAngle=spinE*spinE*0.4;
-      kwAlpha=Math.max(0,1-spinE/2.5);
-    }
-
-    ctx.font='600 '+Math.min(W*.028,13)+'px "Manrope",sans-serif';
-    ctx.textAlign='center';ctx.textBaseline='middle';
-
-    for(var wi=0;wi<kwData.length;wi++){
-      var kw=kwData[wi];
-      // staggered appearance
-      var appearTime=PHASE_KEYWORDS+wi*0.18;
-      if(elapsed>appearTime){
-        var fadeIn=Math.min(1,(elapsed-appearTime)/0.4);
-        var a=fadeIn*kwAlpha;
-        if(a<=0)continue;
-        var ang=kw.angle+spinAngle;
-
-        // color shifts from teal to red during spin
-        var redMix=elapsed>PHASE_SPIN?Math.min(1,(elapsed-PHASE_SPIN)/2):0;
-        var r=Math.floor(79+(192-79)*redMix);
-        var g=Math.floor(255+(0-255)*redMix);
-        var b=Math.floor(204+(14-204)*redMix);
-
-        ctx.fillStyle='rgba('+r+','+g+','+b+','+a.toFixed(2)+')';
-        ctx.shadowColor='rgba('+r+','+g+','+b+','+(a*0.5).toFixed(2)+')';
-        ctx.shadowBlur=10;
-
-        var wx=cx+Math.cos(ang)*circleR;
-        var wy=cy+Math.sin(ang)*circleR;
-
-        ctx.save();
-        ctx.translate(wx,wy);
-        ctx.rotate(ang+Math.PI/2);
-        ctx.fillText(kw.word,0,0);
-        ctx.restore();
+  // ══════════ GLITCH SCANLINES ══════════
+  if(elapsed>P_CODE&&elapsed<P_FLASH){
+    for(var gli=0;gli<glitchLines.length;gli++){
+      var gl=glitchLines[gli];
+      gl.y+=gl.speed*realDt;
+      if(gl.y>H+10)gl.y=-10;
+      gl.alpha=Math.random()<.08?.15+Math.random()*.2:gl.alpha*.9;
+      if(gl.alpha>.01){
+        ctx.fillStyle='rgba(192,0,14,'+gl.alpha.toFixed(3)+')';
+        ctx.fillRect(0,gl.y,W,gl.h);
       }
     }
+  }
+
+  // ══════════ SC6 TITLE ══════════
+  if(elapsed>P_SC6&&elapsed<P_SLIDE+0.5){
+    var sc6In=Math.min(1,(elapsed-P_SC6)/0.6);
+    var sc6Out=elapsed>P_SLIDE?Math.max(0,1-(elapsed-P_SLIDE)/0.5):1;
+    var sc6A=sc6In*sc6Out;
+    // glitch-in effect
+    var sc6Size=Math.min(W*.22,90);
+    ctx.font='800 '+sc6Size+'px "Manrope",sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+
+    if(sc6In<1){
+      // chromatic aberration on entrance
+      var abr=(1-sc6In)*15;
+      ctx.fillStyle='rgba(255,50,50,'+(sc6A*.4).toFixed(2)+')';
+      ctx.fillText('SC6',cx-abr,cy);
+      ctx.fillStyle='rgba(50,50,255,'+(sc6A*.4).toFixed(2)+')';
+      ctx.fillText('SC6',cx+abr,cy);
+    }
+    ctx.fillStyle='rgba(255,255,255,'+sc6A.toFixed(2)+')';
+    ctx.shadowColor='rgba(192,0,14,'+(0.6*sc6A).toFixed(2)+')';
+    ctx.shadowBlur=40;
+    ctx.fillText('SC6',cx,cy);
+    ctx.shadowBlur=80;
+    ctx.shadowColor='rgba(255,255,255,'+(0.12*sc6A).toFixed(2)+')';
+    ctx.fillText('SC6',cx,cy);
     ctx.shadowBlur=0;ctx.shadowColor='transparent';
 
-    // draw the forming red circle
-    if(elapsed>PHASE_SPIN){
-      var circleProgress=Math.min(1,(elapsed-PHASE_SPIN)/2);
-      var cAlpha=circleProgress*kwAlpha*1.5;
-      if(cAlpha>0){
+    // pulsing ring behind SC6
+    var ringR=sc6Size*.9;
+    var ringA=sc6A*(.15+.1*Math.sin(elapsed*3));
+    ctx.beginPath();
+    ctx.arc(cx,cy,ringR,0,Math.PI*2);
+    ctx.strokeStyle='rgba(192,0,14,'+ringA.toFixed(3)+')';
+    ctx.lineWidth=1;
+    ctx.stroke();
+  }
+
+  // ══════════ KEYWORDS ORBIT ══════════
+  var circleR=Math.min(W,H)*.28;
+  if(elapsed>P_KW&&elapsed<P_SLIDE+0.5){
+    var spinAngle=0;
+    var kwAlpha=1;
+    if(elapsed>P_SPIN){
+      var spinE=elapsed-P_SPIN;
+      spinAngle=spinE*spinE*0.5;
+      kwAlpha=Math.max(0,1-spinE/2.2);
+    }
+    ctx.font='600 '+Math.min(W*.03,13)+'px "Manrope",sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    for(var wi=0;wi<kwData.length;wi++){
+      var kw=kwData[wi];
+      var appearTime=P_KW+wi*0.15;
+      if(elapsed<appearTime)continue;
+      var fadeIn=Math.min(1,(elapsed-appearTime)/0.35);
+      var a=fadeIn*kwAlpha;
+      if(a<=0)continue;
+      var ang=kw.angle+spinAngle;
+      var redMix=elapsed>P_SPIN?Math.min(1,(elapsed-P_SPIN)/1.8):0;
+      var kr=Math.floor(79+(192-79)*redMix);
+      var kg=Math.floor(255-255*redMix);
+      var kb=Math.floor(204-190*redMix);
+      ctx.fillStyle='rgba('+kr+','+kg+','+kb+','+a.toFixed(2)+')';
+      ctx.shadowColor='rgba('+kr+','+kg+','+kb+','+(a*.5).toFixed(2)+')';
+      ctx.shadowBlur=12;
+      var wx=cx+Math.cos(ang)*circleR;
+      var wy=cy+Math.sin(ang)*circleR;
+      ctx.save();
+      ctx.translate(wx,wy);
+      ctx.rotate(ang+Math.PI/2);
+      ctx.fillText(kw.word,0,0);
+      ctx.restore();
+    }
+    ctx.shadowBlur=0;ctx.shadowColor='transparent';
+
+    // forming red circle behind keywords
+    if(elapsed>P_SPIN){
+      var cP=Math.min(1,(elapsed-P_SPIN)/1.5);
+      var cA=cP*(kwAlpha+.3);
+      if(cA>0){
         ctx.beginPath();
         ctx.arc(cx,cy,circleR,0,Math.PI*2);
-        ctx.strokeStyle='rgba(192,0,14,'+(Math.min(1,cAlpha)).toFixed(2)+')';
+        ctx.strokeStyle='rgba(192,0,14,'+Math.min(1,cA).toFixed(2)+')';
         ctx.lineWidth=2;
-        ctx.shadowColor='rgba(192,0,14,'+(Math.min(1,cAlpha)*0.6).toFixed(2)+')';
+        ctx.shadowColor='rgba(192,0,14,'+Math.min(.7,cA*.6).toFixed(2)+')';
         ctx.shadowBlur=20;
         ctx.stroke();
         ctx.shadowBlur=0;ctx.shadowColor='transparent';
@@ -564,66 +743,98 @@ function drawIntro(now){
     }
   }
 
-  // ── Phase 4: Red circle remains, SC6 logo slides down ──
-  if(elapsed>PHASE_SLIDE&&elapsed<PHASE_END){
-    var slideE=elapsed-PHASE_SLIDE;
-    var slideProgress=Math.min(1,slideE/1.0);
-    var eased=slideProgress<0.5?2*slideProgress*slideProgress:(1-Math.pow(-2*slideProgress+2,2)/2);
+  // ══════════ SC6 SLIDES DOWN + CIRCLE MORPHS TO EYE SHAPE ══════════
+  if(elapsed>P_SLIDE&&elapsed<P_END){
+    var slideE=elapsed-P_SLIDE;
+    var slideP=Math.min(1,slideE/1.0);
+    var eased=slideP<.5?2*slideP*slideP:(1-Math.pow(-2*slideP+2,2)/2);
 
-    // SC6 small logo sliding down
+    // SC6 logo sliding to its actual menu position (below eye, ~center of page)
     var logoStartY=cy;
-    var logoTargetY=H*.12;
-    var logoY=logoStartY+(logoTargetY-logoStartY)*eased;
-    var logoSize=80+(28-80)*eased;
-    var logoAlpha=Math.min(1,slideE/0.3);
-    if(elapsed>PHASE_FLASH-0.3)logoAlpha=Math.max(0,1-(elapsed-PHASE_FLASH+0.3)/0.3);
-
+    var logoEndY=H*.52;
+    var logoY=logoStartY+(logoEndY-logoStartY)*eased;
+    var logoSize=90+(28-90)*eased;
+    var logoA=Math.min(1,slideE/.3);
+    if(elapsed>P_FLASH-.3)logoA=Math.max(0,1-(elapsed-P_FLASH+.3)/.3);
     ctx.font='800 '+logoSize+'px "Manrope",sans-serif';
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle='rgba(255,255,255,'+logoAlpha.toFixed(2)+')';
-    ctx.shadowColor='rgba(192,0,14,'+(0.3*logoAlpha).toFixed(2)+')';
+    ctx.fillStyle='rgba(255,255,255,'+logoA.toFixed(2)+')';
+    ctx.shadowColor='rgba(192,0,14,'+(0.3*logoA).toFixed(2)+')';
     ctx.shadowBlur=20;
     ctx.fillText('SC6',cx,logoY);
     ctx.shadowBlur=0;ctx.shadowColor='transparent';
 
-    // Red circle morphing toward eye shape
-    var morphProgress=Math.min(1,slideE/1.2);
-    var morphEased=morphProgress*morphProgress;
+    // morph: circle → exact eye shape
+    // eye target: match the real canvas position
+    var eyeCV=document.getElementById('eyeCv');
+    var eyeTargetW=Math.min(380,W-16);
+    var eyeTargetH=Math.round(eyeTargetW*210/380);
+    var eyeERX=eyeTargetW*.38;
+    var eyeERY=eyeTargetH*.50;
+    var eyeCY=H*.38;
 
-    // circle shrinks and moves to eye position
-    var eyeCenterY=H*.32;
-    var circYNow=cy+(eyeCenterY-cy)*morphEased;
-    var rNow=circleR*(1-morphEased*.5);
-    var eyeRX=rNow;
-    var eyeRY=rNow*(1-morphEased*.45);
+    var morphE=elapsed-P_SLIDE;
+    var morphP=Math.min(1,morphE/1.8);
+    var morphEased=morphP<.5?2*morphP*morphP:(1-Math.pow(-2*morphP+2,2)/2);
 
-    var cAlpha2=Math.min(1,slideE/0.3);
-    if(elapsed>PHASE_FLASH-0.2)cAlpha2=cAlpha2;
+    var circAlpha=Math.min(1,slideE/.3);
+    // fade circle away after flash
+    if(elapsed>P_FLASH)circAlpha=Math.max(0,1-(elapsed-P_FLASH)/.4);
 
-    ctx.beginPath();
-    ctx.ellipse(cx,circYNow,eyeRX,eyeRY,0,0,Math.PI*2);
-    ctx.strokeStyle='rgba(192,0,14,'+cAlpha2.toFixed(2)+')';
-    ctx.lineWidth=2.5;
-    ctx.shadowColor='rgba(192,0,14,'+(cAlpha2*0.6).toFixed(2)+')';
-    ctx.shadowBlur=25;
-    ctx.stroke();
-    ctx.shadowBlur=0;ctx.shadowColor='transparent';
+    drawMorphShape(cx,eyeCY,circleR,eyeERX,eyeERY,morphEased,circAlpha);
+
+    // spawn particles along morphing outline
+    if(morphP<1&&Math.random()<.3){
+      var pAng=Math.random()*Math.PI*2;
+      var pR=circleR*(1-morphEased)+eyeERX*morphEased;
+      spawnParticles(cx+Math.cos(pAng)*pR*.7,eyeCY+Math.sin(pAng)*pR*.5,2,'192,0,14');
+    }
   }
 
-  // ── Phase 5: Screen flash ──
-  if(elapsed>PHASE_FLASH&&elapsed<PHASE_FLASH+0.4){
-    var flashE=elapsed-PHASE_FLASH;
-    var flashAlpha;
-    if(flashE<0.08)flashAlpha=flashE/0.08;
-    else flashAlpha=Math.max(0,1-(flashE-0.08)/0.32);
-    ctx.fillStyle='rgba(220,200,200,'+flashAlpha.toFixed(2)+')';
+  // ══════════ PARTICLES ══════════
+  for(var ppi=particles.length-1;ppi>=0;ppi--){
+    var pp=particles[ppi];
+    pp.x+=pp.vx*realDt;
+    pp.y+=pp.vy*realDt;
+    pp.life-=realDt*1.5;
+    pp.vx*=.97;pp.vy*=.97;
+    if(pp.life<=0){particles.splice(ppi,1);continue;}
+    ctx.fillStyle='rgba('+pp.color+','+pp.life.toFixed(2)+')';
+    ctx.fillRect(pp.x-pp.size/2,pp.y-pp.size/2,pp.size,pp.size);
+  }
+
+  // ══════════ SCREEN FLASH ══════════
+  if(elapsed>P_FLASH&&elapsed<P_FLASH+0.5){
+    var flashE=elapsed-P_FLASH;
+    var flashA;
+    if(flashE<.06)flashA=flashE/.06;
+    else flashA=Math.max(0,1-(flashE-.06)/.44);
+    // double flash
+    var flash2=0;
+    if(flashE>.15&&flashE<.3){
+      var f2e=flashE-.15;
+      flash2=f2e<.04?f2e/.04:Math.max(0,1-(f2e-.04)/.11);
+    }
+    var totalFlash=Math.min(1,flashA+flash2*.4);
+    ctx.fillStyle='rgba(255,220,220,'+totalFlash.toFixed(2)+')';
+    ctx.fillRect(0,0,W,H);
+    // spawn burst particles on flash
+    if(flashE<.08){spawnParticles(cx,H*.35,30,'255,80,60');}
+  }
+
+  // ══════════ VIGNETTE (throughout) ══════════
+  if(elapsed>P_CODE){
+    var vg=ctx.createRadialGradient(cx,cy,Math.min(W,H)*.2,cx,cy,Math.max(W,H)*.8);
+    vg.addColorStop(0,'rgba(0,0,0,0)');
+    vg.addColorStop(1,'rgba(0,0,0,.4)');
+    ctx.fillStyle=vg;
     ctx.fillRect(0,0,W,H);
   }
 
-  // ── Phase 6: Fade out overlay ──
-  if(elapsed>PHASE_FLASH+0.2){
-    var fadeE=elapsed-PHASE_FLASH-0.2;
-    var fadeOut=Math.min(1,fadeE/0.6);
+  // ══════════ FADE OUT ══════════
+  if(elapsed>P_FLASH+0.3){
+    var fadeE=elapsed-P_FLASH-0.3;
+    var fadeOut=Math.min(1,fadeE/0.5);
     ic.style.opacity=(1-fadeOut).toFixed(3);
     if(fadeOut>=1){
       introOver=true;
@@ -637,10 +848,11 @@ function drawIntro(now){
   requestAnimationFrame(drawIntro);
 }
 
-// hide main content during intro
+var t0=0;
 document.addEventListener('DOMContentLoaded',function(){
   var home=document.getElementById('home');
   if(home)home.style.opacity='0';
+  t0=performance.now();
   requestAnimationFrame(drawIntro);
 });
 })();
@@ -660,7 +872,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.63</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.64</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
