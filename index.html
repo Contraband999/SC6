@@ -461,6 +461,121 @@ var introOver=false;
 
 // intro is unskippable — plays fully every time
 
+// ══════════ INTRO SOUND ENGINE ══════════
+var iACtx=null,iAGain=null;
+var iSndStarted=false;
+function iInitAudio(){
+  if(iACtx)return;
+  try{
+    iACtx=new (window.AudioContext||window.webkitAudioContext)();
+    iAGain=iACtx.createGain();
+    iAGain.gain.value=0.35;
+    iAGain.connect(iACtx.destination);
+  }catch(e){iACtx=null;}
+}
+function iPlayTick(){
+  if(!iACtx)return;
+  var o=iACtx.createOscillator();
+  var g=iACtx.createGain();
+  o.type='square';
+  o.frequency.value=800+Math.random()*600;
+  g.gain.setValueAtTime(0.08,iACtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,iACtx.currentTime+0.03);
+  o.connect(g);g.connect(iAGain);
+  o.start(iACtx.currentTime);o.stop(iACtx.currentTime+0.03);
+}
+function iPlayGranted(){
+  if(!iACtx)return;
+  var freqs=[523,659,784];
+  for(var gi=0;gi<freqs.length;gi++){
+    var o=iACtx.createOscillator();
+    var g=iACtx.createGain();
+    o.type='sine';
+    o.frequency.value=freqs[gi];
+    var t=iACtx.currentTime+gi*0.08;
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(0.12,t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.001,t+0.4);
+    o.connect(g);g.connect(iAGain);
+    o.start(t);o.stop(t+0.4);
+  }
+}
+function iPlayDrone(dur){
+  if(!iACtx)return;
+  var o=iACtx.createOscillator();
+  var o2=iACtx.createOscillator();
+  var g=iACtx.createGain();
+  o.type='sawtooth';o.frequency.value=55;
+  o2.type='sawtooth';o2.frequency.value=55.5;
+  g.gain.setValueAtTime(0,iACtx.currentTime);
+  g.gain.linearRampToValueAtTime(0.06,iACtx.currentTime+0.5);
+  g.gain.linearRampToValueAtTime(0.04,iACtx.currentTime+dur-0.5);
+  g.gain.linearRampToValueAtTime(0,iACtx.currentTime+dur);
+  o.connect(g);o2.connect(g);g.connect(iAGain);
+  o.start(iACtx.currentTime);o.stop(iACtx.currentTime+dur);
+  o2.start(iACtx.currentTime);o2.stop(iACtx.currentTime+dur);
+}
+function iPlayWhoosh(){
+  if(!iACtx)return;
+  var bufLen=iACtx.sampleRate*0.8;
+  var buf=iACtx.createBuffer(1,bufLen,iACtx.sampleRate);
+  var d=buf.getChannelData(0);
+  for(var wi=0;wi<bufLen;wi++)d[wi]=(Math.random()*2-1);
+  var src=iACtx.createBufferSource();
+  src.buffer=buf;
+  var flt=iACtx.createBiquadFilter();
+  flt.type='bandpass';flt.frequency.value=400;flt.Q.value=2;
+  flt.frequency.linearRampToValueAtTime(2000,iACtx.currentTime+0.4);
+  var g=iACtx.createGain();
+  g.gain.setValueAtTime(0,iACtx.currentTime);
+  g.gain.linearRampToValueAtTime(0.15,iACtx.currentTime+0.15);
+  g.gain.exponentialRampToValueAtTime(0.001,iACtx.currentTime+0.8);
+  src.connect(flt);flt.connect(g);g.connect(iAGain);
+  src.start(iACtx.currentTime);src.stop(iACtx.currentTime+0.8);
+}
+function iPlayPortalHum(){
+  if(!iACtx)return;
+  var o=iACtx.createOscillator();
+  var o2=iACtx.createOscillator();
+  var g=iACtx.createGain();
+  o.type='sine';o.frequency.value=82;
+  o2.type='triangle';o2.frequency.value=164;
+  g.gain.setValueAtTime(0,iACtx.currentTime);
+  g.gain.linearRampToValueAtTime(0.07,iACtx.currentTime+0.3);
+  g.gain.linearRampToValueAtTime(0.05,iACtx.currentTime+2.5);
+  g.gain.linearRampToValueAtTime(0,iACtx.currentTime+3.0);
+  o.connect(g);o2.connect(g);g.connect(iAGain);
+  o.start(iACtx.currentTime);o.stop(iACtx.currentTime+3.0);
+  o2.start(iACtx.currentTime);o2.stop(iACtx.currentTime+3.0);
+}
+function iPlayBoom(){
+  if(!iACtx)return;
+  var o=iACtx.createOscillator();
+  var g=iACtx.createGain();
+  o.type='sine';
+  o.frequency.setValueAtTime(120,iACtx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(30,iACtx.currentTime+0.5);
+  g.gain.setValueAtTime(0.25,iACtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,iACtx.currentTime+0.6);
+  o.connect(g);g.connect(iAGain);
+  o.start(iACtx.currentTime);o.stop(iACtx.currentTime+0.6);
+  // noise burst
+  var bufLen=iACtx.sampleRate*0.3;
+  var buf=iACtx.createBuffer(1,bufLen,iACtx.sampleRate);
+  var d=buf.getChannelData(0);
+  for(var bi=0;bi<bufLen;bi++)d[bi]=(Math.random()*2-1);
+  var src=iACtx.createBufferSource();src.buffer=buf;
+  var g2=iACtx.createGain();
+  g2.gain.setValueAtTime(0.18,iACtx.currentTime);
+  g2.gain.exponentialRampToValueAtTime(0.001,iACtx.currentTime+0.3);
+  src.connect(g2);g2.connect(iAGain);
+  src.start(iACtx.currentTime);src.stop(iACtx.currentTime+0.3);
+}
+// track which sounds have been triggered per intro playthrough
+var iSndTerm=false,iSndGrant=false,iSndDrone=false;
+var iSndSC6=false,iSndSpin=false,iSndPortal=false,iSndBoom=false;
+var iTickTimer=0;
+
 // keyword data
 var kwData=[];
 for(var ki=0;ki<keywords.length;ki++){
@@ -543,6 +658,28 @@ function drawIntro(now){
   var elapsed=(now-(t0||now))/1000;
   if(!t0)t0=now;
   // intro plays fully — no skip
+
+  // init audio on first frame (requires user gesture on some browsers — intro starts on DOMContentLoaded)
+  if(!iSndStarted){iInitAudio();iSndStarted=true;}
+
+  // ══════════ INTRO SOUND TRIGGERS ══════════
+  // terminal typing ticks
+  if(elapsed<P_TERM_END){
+    iTickTimer-=realDt;
+    if(iTickTimer<=0){iPlayTick();iTickTimer=0.04+Math.random()*0.06;}
+  }
+  // access granted chime
+  if(elapsed>=2.7&&!iSndGrant){iSndGrant=true;iPlayGranted();}
+  // code rain drone
+  if(elapsed>=P_CODE&&!iSndDrone){iSndDrone=true;iPlayDrone(P_SPIN-P_CODE+1);}
+  // SC6 title whoosh
+  if(elapsed>=P_SC6&&!iSndSC6){iSndSC6=true;iPlayWhoosh();}
+  // keyword spin acceleration whoosh
+  if(elapsed>=P_SPIN&&!iSndSpin){iSndSpin=true;iPlayWhoosh();}
+  // portal formation hum
+  if(elapsed>=P_SLIDE&&!iSndPortal){iSndPortal=true;iPlayPortalHum();}
+  // screen flash boom
+  if(elapsed>=P_FLASH&&!iSndBoom){iSndBoom=true;iPlayBoom();}
 
   ctx.clearRect(0,0,W,H);
   ctx.fillStyle='#04040a';
@@ -968,7 +1105,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.67</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.68</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -7301,6 +7438,11 @@ var eTwitchX=0,eTwitchY=0;
 var eSnapStare=0,eSnapTarget=0,eLastSnap=0;
 var ePupilSpike=0,eLastPupilSpike=0;
 var eCreepDilate=0;
+// iris escape — iris slides off the eye and vanishes
+var eIrisEscape=0,eIrisEscapeTarget=0,eLastIrisEscape=0;
+var eIrisEscapeDir=0; // angle in radians the iris escapes toward
+var eIrisEscapePhase=0; // 0=idle, 1=leaving, 2=gone, 3=returning
+var eIrisGoneTimer=0;
 // audio state
 var eAudioCtx,eLungeLfo,eLungeGn,eDrones=[],eNoiseGn,eCompNode;
 var eHbOsc1,eHbGn1,eHbOsc2,eHbGn2,eLastHbIdx=-1,eAudioReady=0;
@@ -7416,6 +7558,26 @@ function eRender(now){
   eCreepDilate=ePupilSpike*Math.exp(-(et-eLastPupilSpike)*1.5);
   if(eCreepDilate<.01)ePupilSpike=0;
 
+  // iris escape — iris slides off the eye boundary and disappears
+  if(eIrisEscapePhase===0&&et-eLastIrisEscape>25+eHash(et|0,120)*50){
+    eIrisEscapePhase=1;
+    eLastIrisEscape=et;
+    eIrisEscapeDir=(Math.random()-.5)*1.2; // mostly horizontal, slight vertical
+    eIrisEscape=0;
+  }
+  if(eIrisEscapePhase===1){
+    eIrisEscape+=dt*1.8;
+    if(eIrisEscape>=1){eIrisEscape=1;eIrisEscapePhase=2;eIrisGoneTimer=0;}
+  }
+  if(eIrisEscapePhase===2){
+    eIrisGoneTimer+=dt;
+    if(eIrisGoneTimer>1.2+Math.random()*.8){eIrisEscapePhase=3;eIrisEscape=1;}
+  }
+  if(eIrisEscapePhase===3){
+    eIrisEscape-=dt*2.5;
+    if(eIrisEscape<=0){eIrisEscape=0;eIrisEscapePhase=0;}
+  }
+
   // blink
   var blink=0;
   if(eblinkT>=0){eblinkT+=dt*10;blink=Math.sin(Math.min(eblinkT,Math.PI));if(eblinkT>Math.PI)eblinkT=-1;}
@@ -7439,6 +7601,12 @@ function eRender(now){
   var gazeX=egx+((.5-egx)*eSnapStare)+eTwitchX;
   var gazeY=egy+((.5-egy)*eSnapStare)-eRollAmt*.45+eTwitchY;
   var irisX=EX+(gazeX-.5)*.22,irisY=EY+(gazeY-.5)*.14;
+  // apply iris escape offset — push iris beyond eye boundary
+  if(eIrisEscape>0){
+    var escDist=eIrisEscape*.55; // moves iris well beyond the eye edge
+    irisX+=Math.cos(eIrisEscapeDir)*escDist;
+    irisY+=Math.sin(eIrisEscapeDir)*escDist*.6;
+  }
   var seed=(et*7)|0;
   var gt=et%11;
   var isGlitch=(gt>3.5&&gt<3.7)||(gt>7.1&&gt<7.25);
