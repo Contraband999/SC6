@@ -726,72 +726,164 @@ function drawIntro(now){
     }
     ctx.shadowBlur=0;ctx.shadowColor='transparent';
 
-    // forming red circle behind keywords
+    // ── GATEWAY PORTAL (replaces plain circle) ──
     if(elapsed>P_SPIN){
-      var cP=Math.min(1,(elapsed-P_SPIN)/1.5);
-      var cA=cP*(kwAlpha+.3);
-      if(cA>0){
+      var gateE=elapsed-P_SPIN;
+      var gateP=Math.min(1,gateE/1.5);
+      var gateA=gateP*(kwAlpha+.3);
+      if(gateA>0){
+        var ga=Math.min(1,gateA);
+        // outer ring
         ctx.beginPath();
         ctx.arc(cx,cy,circleR,0,Math.PI*2);
-        ctx.strokeStyle='rgba(192,0,14,'+Math.min(1,cA).toFixed(2)+')';
-        ctx.lineWidth=2;
-        ctx.shadowColor='rgba(192,0,14,'+Math.min(.7,cA*.6).toFixed(2)+')';
-        ctx.shadowBlur=20;
+        ctx.strokeStyle='rgba(192,0,14,'+ga.toFixed(2)+')';
+        ctx.lineWidth=3;
+        ctx.shadowColor='rgba(192,0,14,'+(ga*.7).toFixed(2)+')';
+        ctx.shadowBlur=30;
+        ctx.stroke();
+        // inner ring
+        ctx.beginPath();
+        ctx.arc(cx,cy,circleR*.88,0,Math.PI*2);
+        ctx.strokeStyle='rgba(140,0,10,'+(ga*.5).toFixed(2)+')';
+        ctx.lineWidth=1.5;
+        ctx.stroke();
+        // third inner ring
+        ctx.beginPath();
+        ctx.arc(cx,cy,circleR*.78,0,Math.PI*2);
+        ctx.strokeStyle='rgba(100,0,8,'+(ga*.3).toFixed(2)+')';
+        ctx.lineWidth=1;
         ctx.stroke();
         ctx.shadowBlur=0;ctx.shadowColor='transparent';
+        // rotating segmented arcs
+        for(var ai=0;ai<6;ai++){
+          var arcAng=(ai/6)*Math.PI*2+elapsed*1.5;
+          ctx.beginPath();
+          ctx.arc(cx,cy,circleR*.93,arcAng,arcAng+.35);
+          ctx.strokeStyle='rgba(255,40,40,'+(ga*.4).toFixed(2)+')';
+          ctx.lineWidth=2;
+          ctx.stroke();
+        }
+        // counter-rotating inner arcs
+        for(var ai2=0;ai2<4;ai2++){
+          var arcAng2=(ai2/4)*Math.PI*2-elapsed*2.2;
+          ctx.beginPath();
+          ctx.arc(cx,cy,circleR*.83,arcAng2,arcAng2+.5);
+          ctx.strokeStyle='rgba(255,80,30,'+(ga*.25).toFixed(2)+')';
+          ctx.lineWidth=1.5;
+          ctx.stroke();
+        }
+        // orbiting energy dots
+        for(var oi=0;oi<8;oi++){
+          var oAng=(oi/8)*Math.PI*2+elapsed*2;
+          var oR=circleR*(.9+Math.sin(elapsed*3+oi)*.04);
+          var ox=cx+Math.cos(oAng)*oR;
+          var oy=cy+Math.sin(oAng)*oR;
+          var dotA=ga*(.3+.3*Math.sin(elapsed*5+oi*1.5));
+          ctx.beginPath();
+          ctx.arc(ox,oy,2,0,Math.PI*2);
+          ctx.fillStyle='rgba(255,100,60,'+dotA.toFixed(2)+')';
+          ctx.shadowColor='rgba(255,60,30,'+(dotA*.8).toFixed(2)+')';
+          ctx.shadowBlur=8;
+          ctx.fill();
+        }
+        ctx.shadowBlur=0;ctx.shadowColor='transparent';
+        // pulsing inner glow
+        var glowA=ga*.12*(.7+.3*Math.sin(elapsed*4));
+        var glowGrad=ctx.createRadialGradient(cx,cy,circleR*.3,cx,cy,circleR);
+        glowGrad.addColorStop(0,'rgba(192,0,14,'+glowA.toFixed(3)+')');
+        glowGrad.addColorStop(1,'rgba(192,0,14,0)');
+        ctx.fillStyle=glowGrad;
+        ctx.fillRect(cx-circleR,cy-circleR,circleR*2,circleR*2);
+        // tick marks around outer ring
+        for(var ti2=0;ti2<24;ti2++){
+          var tAng=(ti2/24)*Math.PI*2;
+          var tInner=circleR*.96;
+          var tOuter=circleR*1.02;
+          ctx.beginPath();
+          ctx.moveTo(cx+Math.cos(tAng)*tInner,cy+Math.sin(tAng)*tInner);
+          ctx.lineTo(cx+Math.cos(tAng)*tOuter,cy+Math.sin(tAng)*tOuter);
+          ctx.strokeStyle='rgba(192,0,14,'+(ga*.35).toFixed(2)+')';
+          ctx.lineWidth=ti2%6===0?2:1;
+          ctx.stroke();
+        }
       }
     }
   }
 
-  // ══════════ SC6 SLIDES DOWN + CIRCLE MORPHS TO EYE SHAPE ══════════
+  // ══════════ SC6 SLIDES DOWN + GATEWAY MORPHS TO EYE SHAPE ══════════
   if(elapsed>P_SLIDE&&elapsed<P_END){
     var slideE=elapsed-P_SLIDE;
     var slideP=Math.min(1,slideE/1.0);
     var eased=slideP<.5?2*slideP*slideP:(1-Math.pow(-2*slideP+2,2)/2);
 
-    // SC6 logo sliding to its actual menu position (below eye, ~center of page)
+    // measure real SC6 title position and size from DOM
+    var sc6El=document.querySelector('.sc6-title');
+    var sc6Rect=sc6El?sc6El.getBoundingClientRect():{top:H*.5,height:32,left:0,width:W};
+    var realLogoY=sc6Rect.top+sc6Rect.height/2;
+    var realLogoSize=sc6Rect.height;
+
+    // SC6 logo sliding to its actual measured position
     var logoStartY=cy;
-    var logoEndY=H*.52;
+    var logoEndY=realLogoY;
     var logoY=logoStartY+(logoEndY-logoStartY)*eased;
-    // match actual CSS 2rem + letter-spacing .18em visually on canvas
-    var actualSize=Math.max(36,W*.085);
-    var logoSize=90+(actualSize-90)*eased;
+    var logoSize=90+(realLogoSize-90)*eased;
     var logoA=Math.min(1,slideE/.3);
     if(elapsed>P_FLASH-.3)logoA=Math.max(0,1-(elapsed-P_FLASH+.3)/.3);
     ctx.font='800 '+logoSize+'px "Manrope",sans-serif';
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.letterSpacing=Math.round(logoSize*.18)+'px';
+    try{ctx.letterSpacing=Math.round(logoSize*.18)+'px';}catch(e){}
     ctx.fillStyle='rgba(255,255,255,'+logoA.toFixed(2)+')';
     ctx.shadowColor='rgba(192,0,14,'+(0.3*logoA).toFixed(2)+')';
     ctx.shadowBlur=20;
     ctx.fillText('SC6',cx,logoY);
-    ctx.letterSpacing='0px';
+    try{ctx.letterSpacing='0px';}catch(e){}
     ctx.shadowBlur=0;ctx.shadowColor='transparent';
 
-    // morph: circle → exact eye shape
-    // eye target: match the real canvas position
-    var eyeCV=document.getElementById('eyeCv');
+    // morph: gateway portal → exact eye shape
     var eyeTargetW=Math.min(380,W-16);
     var eyeTargetH=Math.round(eyeTargetW*210/380);
     var eyeERX=eyeTargetW*.38;
     var eyeERY=eyeTargetH*.50;
-    var eyeCY=H*.38;
+    // measure actual eye canvas position
+    var eyeCV=document.getElementById('eyeCv');
+    var eyeRect=eyeCV?eyeCV.getBoundingClientRect():{top:H*.25,height:eyeTargetH};
+    var eyeCY=eyeRect.top+eyeRect.height/2;
 
     var morphE=elapsed-P_SLIDE;
     var morphP=Math.min(1,morphE/1.8);
     var morphEased=morphP<.5?2*morphP*morphP:(1-Math.pow(-2*morphP+2,2)/2);
 
     var circAlpha=Math.min(1,slideE/.3);
-    // fade circle away after flash
     if(elapsed>P_FLASH)circAlpha=Math.max(0,1-(elapsed-P_FLASH)/.4);
 
+    // draw morphing gateway with detail
     drawMorphShape(cx,eyeCY,circleR,eyeERX,eyeERY,morphEased,circAlpha);
+    // secondary inner morph line
+    drawMorphShape(cx,eyeCY,circleR*.88,eyeERX*.92,eyeERY*.85,morphEased,circAlpha*.4);
+
+    // orbiting particles follow the morph
+    if(morphP<1){
+      for(var mpi=0;mpi<3;mpi++){
+        var mpAng=elapsed*2+mpi*2.1;
+        var mpR=circleR*(1-morphEased)+eyeERX*morphEased;
+        var mpRy=circleR*(1-morphEased)+eyeERY*morphEased;
+        var mpx=cx+Math.cos(mpAng)*mpR*.7;
+        var mpy=eyeCY+Math.sin(mpAng)*mpRy*.7;
+        ctx.beginPath();
+        ctx.arc(mpx,mpy,2,0,Math.PI*2);
+        ctx.fillStyle='rgba(255,80,40,'+(circAlpha*.5).toFixed(2)+')';
+        ctx.shadowColor='rgba(255,40,20,'+(circAlpha*.4).toFixed(2)+')';
+        ctx.shadowBlur=6;
+        ctx.fill();
+      }
+      ctx.shadowBlur=0;ctx.shadowColor='transparent';
+    }
 
     // spawn particles along morphing outline
-    if(morphP<1&&Math.random()<.3){
+    if(morphP<1&&Math.random()<.4){
       var pAng=Math.random()*Math.PI*2;
       var pR=circleR*(1-morphEased)+eyeERX*morphEased;
-      spawnParticles(cx+Math.cos(pAng)*pR*.7,eyeCY+Math.sin(pAng)*pR*.5,2,'192,0,14');
+      spawnParticles(cx+Math.cos(pAng)*pR*.7,eyeCY+Math.sin(pAng)*pR*.5,3,'192,0,14');
     }
   }
 
@@ -876,7 +968,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.66</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.67</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
