@@ -62,6 +62,7 @@ body::after{
 @keyframes scanmove{0%{transform:translateY(0)}100%{transform:translateY(400px)}}
 /* All content sits above overlays */
 #home,#devView,#opView,.modal{position:relative;z-index:2}
+#home{transition:opacity .5s ease}
 
 /* ── Typography ── */
 h3{font-size:.75rem;font-weight:800;letter-spacing:.05em;color:#fff;margin-bottom:5px;text-transform:uppercase}
@@ -407,6 +408,244 @@ ul.devlist li:hover{
 </style>
 </head>
 <body>
+<!-- ══════════ CINEMATIC INTRO ══════════ -->
+<canvas id="introCanvas" style="position:fixed;inset:0;width:100%;height:100%;z-index:9999;background:#04040a"></canvas>
+<script>
+(function(){
+var ic=document.getElementById('introCanvas');
+var ctx=ic.getContext('2d');
+var W,H,dpr;
+function resize(){dpr=window.devicePixelRatio||1;W=window.innerWidth;H=window.innerHeight;ic.width=W*dpr;ic.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);}
+resize();window.addEventListener('resize',resize);
+
+// SC6 keywords
+var keywords=['CONTROL','TRACKER','REDIRECT','DEVICE','SCAN','OPERATOR','TRAPS','FIREBASE','MONITOR','SHADOW','SIGNAL','CIPHER'];
+var codeChars='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789{}[]();:=<>./+-*&|!?#@$%^~_';
+// code rain columns
+var cols=Math.ceil(W/14);
+var codeDrops=[];
+for(var i=0;i<cols;i++)codeDrops.push({y:Math.random()*H,speed:40+Math.random()*80,chars:[]});
+
+// timing
+var t0=performance.now();
+var PHASE_CODE=0,PHASE_KEYWORDS=1.2,PHASE_SPIN=4.0,PHASE_SLIDE=6.5,PHASE_OUTLINE=7.8,PHASE_FLASH=9.0,PHASE_END=9.8;
+var introOver=false;
+var skipped=false;
+
+// skip on click/tap
+function skipIntro(){if(!skipped){skipped=true;}}
+ic.addEventListener('click',skipIntro);
+ic.addEventListener('touchstart',skipIntro,{passive:true});
+
+// keyword positions (around circle)
+var kwData=[];
+for(var ki=0;ki<keywords.length;ki++){
+  var ang=(ki/keywords.length)*Math.PI*2-Math.PI/2;
+  kwData.push({word:keywords[ki],angle:ang,alpha:0,appeared:false});
+}
+
+function drawIntro(now){
+  if(introOver)return;
+  var elapsed=(now-t0)/1000;
+  if(skipped)elapsed=Math.max(elapsed,PHASE_END);
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#04040a';
+  ctx.fillRect(0,0,W,H);
+
+  var cx=W/2,cy=H/2;
+  var dt=1/60;
+
+  // ── Phase 1: Scrolling code background ──
+  if(elapsed<PHASE_SLIDE+1){
+    var codeAlpha=1;
+    if(elapsed>PHASE_SPIN+1)codeAlpha=Math.max(0,1-(elapsed-PHASE_SPIN-1)/1.5);
+    ctx.font='12px "Courier New",monospace';
+    for(var ci=0;ci<codeDrops.length;ci++){
+      var cd=codeDrops[ci];
+      cd.y+=cd.speed*dt;
+      if(cd.y>H+20)cd.y=-20;
+      var brightness=Math.floor(15+Math.random()*25);
+      ctx.fillStyle='rgba('+brightness+','+Math.floor(brightness*.4)+','+Math.floor(brightness*.3)+','+(.15*codeAlpha).toFixed(2)+')';
+      var ch=codeChars[Math.floor(Math.random()*codeChars.length)];
+      ctx.fillText(ch,ci*14,cd.y);
+      // trail
+      for(var ti=1;ti<6;ti++){
+        var ta=(.15-.025*ti)*codeAlpha;
+        if(ta>0){
+          ctx.fillStyle='rgba('+brightness+','+Math.floor(brightness*.3)+','+Math.floor(brightness*.2)+','+ta.toFixed(3)+')';
+          ctx.fillText(codeChars[Math.floor(Math.random()*codeChars.length)],ci*14,cd.y-ti*16);
+        }
+      }
+    }
+  }
+
+  // ── Phase 2: SC6 title centered ──
+  if(elapsed<PHASE_SLIDE+0.5){
+    var sc6Alpha=Math.min(1,elapsed/0.8);
+    if(elapsed>PHASE_SLIDE)sc6Alpha=Math.max(0,1-(elapsed-PHASE_SLIDE)/0.5);
+    var sc6Size=Math.min(W*.2,80);
+    ctx.font='800 '+sc6Size+'px "Manrope",sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='rgba(255,255,255,'+sc6Alpha.toFixed(2)+')';
+    ctx.shadowColor='rgba(192,0,14,'+(0.5*sc6Alpha).toFixed(2)+')';
+    ctx.shadowBlur=30;
+    ctx.fillText('SC6',cx,cy);
+    ctx.shadowBlur=60;
+    ctx.shadowColor='rgba(255,255,255,'+(0.15*sc6Alpha).toFixed(2)+')';
+    ctx.fillText('SC6',cx,cy);
+    ctx.shadowBlur=0;ctx.shadowColor='transparent';
+  }
+
+  // ── Phase 3: Keywords appear in circle ──
+  var circleR=Math.min(W,H)*.28;
+  if(elapsed>PHASE_KEYWORDS&&elapsed<PHASE_SLIDE+0.5){
+    var kwElapsed=elapsed-PHASE_KEYWORDS;
+    var spinSpeed=0;
+    var spinAngle=0;
+    var kwAlpha=1;
+
+    if(elapsed>PHASE_SPIN){
+      var spinE=elapsed-PHASE_SPIN;
+      spinSpeed=spinE*spinE*0.8;
+      spinAngle=spinE*spinE*0.4;
+      kwAlpha=Math.max(0,1-spinE/2.5);
+    }
+
+    ctx.font='600 '+Math.min(W*.028,13)+'px "Manrope",sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+
+    for(var wi=0;wi<kwData.length;wi++){
+      var kw=kwData[wi];
+      // staggered appearance
+      var appearTime=PHASE_KEYWORDS+wi*0.18;
+      if(elapsed>appearTime){
+        var fadeIn=Math.min(1,(elapsed-appearTime)/0.4);
+        var a=fadeIn*kwAlpha;
+        if(a<=0)continue;
+        var ang=kw.angle+spinAngle;
+
+        // color shifts from teal to red during spin
+        var redMix=elapsed>PHASE_SPIN?Math.min(1,(elapsed-PHASE_SPIN)/2):0;
+        var r=Math.floor(79+(192-79)*redMix);
+        var g=Math.floor(255+(0-255)*redMix);
+        var b=Math.floor(204+(14-204)*redMix);
+
+        ctx.fillStyle='rgba('+r+','+g+','+b+','+a.toFixed(2)+')';
+        ctx.shadowColor='rgba('+r+','+g+','+b+','+(a*0.5).toFixed(2)+')';
+        ctx.shadowBlur=10;
+
+        var wx=cx+Math.cos(ang)*circleR;
+        var wy=cy+Math.sin(ang)*circleR;
+
+        ctx.save();
+        ctx.translate(wx,wy);
+        ctx.rotate(ang+Math.PI/2);
+        ctx.fillText(kw.word,0,0);
+        ctx.restore();
+      }
+    }
+    ctx.shadowBlur=0;ctx.shadowColor='transparent';
+
+    // draw the forming red circle
+    if(elapsed>PHASE_SPIN){
+      var circleProgress=Math.min(1,(elapsed-PHASE_SPIN)/2);
+      var cAlpha=circleProgress*kwAlpha*1.5;
+      if(cAlpha>0){
+        ctx.beginPath();
+        ctx.arc(cx,cy,circleR,0,Math.PI*2);
+        ctx.strokeStyle='rgba(192,0,14,'+(Math.min(1,cAlpha)).toFixed(2)+')';
+        ctx.lineWidth=2;
+        ctx.shadowColor='rgba(192,0,14,'+(Math.min(1,cAlpha)*0.6).toFixed(2)+')';
+        ctx.shadowBlur=20;
+        ctx.stroke();
+        ctx.shadowBlur=0;ctx.shadowColor='transparent';
+      }
+    }
+  }
+
+  // ── Phase 4: Red circle remains, SC6 logo slides down ──
+  if(elapsed>PHASE_SLIDE&&elapsed<PHASE_END){
+    var slideE=elapsed-PHASE_SLIDE;
+    var slideProgress=Math.min(1,slideE/1.0);
+    var eased=slideProgress<0.5?2*slideProgress*slideProgress:(1-Math.pow(-2*slideProgress+2,2)/2);
+
+    // SC6 small logo sliding down
+    var logoStartY=cy;
+    var logoTargetY=H*.12;
+    var logoY=logoStartY+(logoTargetY-logoStartY)*eased;
+    var logoSize=80+(28-80)*eased;
+    var logoAlpha=Math.min(1,slideE/0.3);
+    if(elapsed>PHASE_FLASH-0.3)logoAlpha=Math.max(0,1-(elapsed-PHASE_FLASH+0.3)/0.3);
+
+    ctx.font='800 '+logoSize+'px "Manrope",sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='rgba(255,255,255,'+logoAlpha.toFixed(2)+')';
+    ctx.shadowColor='rgba(192,0,14,'+(0.3*logoAlpha).toFixed(2)+')';
+    ctx.shadowBlur=20;
+    ctx.fillText('SC6',cx,logoY);
+    ctx.shadowBlur=0;ctx.shadowColor='transparent';
+
+    // Red circle morphing toward eye shape
+    var morphProgress=Math.min(1,slideE/1.2);
+    var morphEased=morphProgress*morphProgress;
+
+    // circle shrinks and moves to eye position
+    var eyeCenterY=H*.32;
+    var circYNow=cy+(eyeCenterY-cy)*morphEased;
+    var rNow=circleR*(1-morphEased*.5);
+    var eyeRX=rNow;
+    var eyeRY=rNow*(1-morphEased*.45);
+
+    var cAlpha2=Math.min(1,slideE/0.3);
+    if(elapsed>PHASE_FLASH-0.2)cAlpha2=cAlpha2;
+
+    ctx.beginPath();
+    ctx.ellipse(cx,circYNow,eyeRX,eyeRY,0,0,Math.PI*2);
+    ctx.strokeStyle='rgba(192,0,14,'+cAlpha2.toFixed(2)+')';
+    ctx.lineWidth=2.5;
+    ctx.shadowColor='rgba(192,0,14,'+(cAlpha2*0.6).toFixed(2)+')';
+    ctx.shadowBlur=25;
+    ctx.stroke();
+    ctx.shadowBlur=0;ctx.shadowColor='transparent';
+  }
+
+  // ── Phase 5: Screen flash ──
+  if(elapsed>PHASE_FLASH&&elapsed<PHASE_FLASH+0.4){
+    var flashE=elapsed-PHASE_FLASH;
+    var flashAlpha;
+    if(flashE<0.08)flashAlpha=flashE/0.08;
+    else flashAlpha=Math.max(0,1-(flashE-0.08)/0.32);
+    ctx.fillStyle='rgba(220,200,200,'+flashAlpha.toFixed(2)+')';
+    ctx.fillRect(0,0,W,H);
+  }
+
+  // ── Phase 6: Fade out overlay ──
+  if(elapsed>PHASE_FLASH+0.2){
+    var fadeE=elapsed-PHASE_FLASH-0.2;
+    var fadeOut=Math.min(1,fadeE/0.6);
+    ic.style.opacity=(1-fadeOut).toFixed(3);
+    if(fadeOut>=1){
+      introOver=true;
+      ic.style.display='none';
+      ic.removeEventListener('click',skipIntro);
+      document.getElementById('home').style.opacity='1';
+      return;
+    }
+  }
+
+  requestAnimationFrame(drawIntro);
+}
+
+// hide main content during intro
+document.addEventListener('DOMContentLoaded',function(){
+  var home=document.getElementById('home');
+  if(home)home.style.opacity='0';
+  requestAnimationFrame(drawIntro);
+});
+})();
+</script>
+
 <div id="scanlines" aria-hidden="true"></div>
 
 <!-- ══════════ HOME ══════════ -->
@@ -421,7 +660,7 @@ ul.devlist li:hover{
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.62</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.63</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
