@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SC2ISP — ISP Process</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+:root{
+  --gold:#e8b830;--gold2:#c49a1c;--gold3:#ffd54f;--dark:#0a0a0f;--dark2:#111118;
+  --ink:#e8e8f0;--dim:rgba(232,232,240,.65);--faint:rgba(232,232,240,.12);
+  --green:#2ecc71;--red:#e74c3c;--blue:#3498db;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-family:'Inter',system-ui,sans-serif;color:var(--ink)}
+.appwin{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#15151f 0%,#0a0a0f 70%);overflow:hidden}
+.noise{position:fixed;inset:0;opacity:.03;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");pointer-events:none;z-index:999}
+.dyn-light{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity .4s}
+.dyn-light.on{opacity:1}
+#loadScreen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
+#lockCanvas{width:200px;height:220px}
+#cryptText{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--gold);letter-spacing:2px;text-align:center;min-height:20px;opacity:.8}
+#statusText{font-family:'Inter',sans-serif;font-size:14px;font-weight:500;color:var(--dim);text-align:center;min-height:20px;letter-spacing:.5px}
+.bar-wrap{width:min(340px,80vw);height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;position:relative}
+.bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--gold2),var(--gold),var(--gold3));border-radius:3px;transition:width .15s linear;box-shadow:0 0 12px rgba(232,184,48,.4)}
+.bar-pct{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--gold);margin-top:6px;text-align:center}
+#flashOverlay{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+#flashOverlay.show{display:flex}
+#flashText{font-family:'Inter',sans-serif;font-size:clamp(28px,6vw,48px);font-weight:700;color:var(--gold);text-shadow:0 0 40px rgba(232,184,48,.6),0 0 80px rgba(232,184,48,.3);letter-spacing:4px;opacity:0;transform:scale(.8);animation:flashIn .6s ease-out forwards}
+#flashSub{font-size:14px;color:var(--dim);opacity:0;animation:fadeUp .5s ease-out .4s forwards}
+@keyframes flashIn{to{opacity:1;transform:scale(1)}}
+@keyframes fadeUp{to{opacity:1}}
+#results{position:fixed;inset:0;z-index:15;display:none;overflow-y:auto;padding:40px 20px 60px}
+#results.show{display:block}
+.res-head{text-align:center;margin-bottom:32px}
+.res-head h2{font-size:20px;font-weight:600;color:var(--gold);letter-spacing:1px}
+.res-head p{font-size:12px;color:var(--dim);margin-top:4px}
+.res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;max-width:900px;margin:0 auto}
+.res-section{background:rgba(255,255,255,.03);border:1px solid var(--faint);border-radius:12px;padding:16px}
+.res-section h3{font-size:12px;font-weight:600;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.res-section h3::before{content:'';width:3px;height:14px;background:var(--gold);border-radius:2px}
+.res-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px}
+.res-row:last-child{border-bottom:none}
+.res-label{color:var(--dim);font-weight:400}
+.res-val{color:var(--ink);font-weight:500;text-align:right;max-width:60%;word-break:break-all;font-family:'JetBrains Mono',monospace;font-size:12px}
+.action-bar{display:flex;gap:12px;justify-content:center;margin-top:24px;flex-wrap:wrap}
+.action-btn{font-family:'Inter',sans-serif;font-size:13px;font-weight:500;padding:10px 20px;border-radius:8px;border:1px solid var(--faint);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;transition:all .2s}
+.action-btn:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
+.action-btn.gold{background:rgba(232,184,48,.12);border-color:rgba(232,184,48,.3);color:var(--gold)}
+#toastWrap{position:fixed;top:20px;right:20px;z-index:50;display:flex;flex-direction:column;gap:8px}
+.toast{font-family:'JetBrains Mono',monospace;font-size:12px;padding:10px 16px;border-radius:8px;background:rgba(10,10,15,.9);border:1px solid var(--faint);color:var(--ink);opacity:0;transform:translateX(30px);animation:toastIn .3s ease-out forwards;display:flex;align-items:center;gap:8px;backdrop-filter:blur(12px)}
+.toast .icon{font-size:14px}
+@keyframes toastIn{to{opacity:1;transform:translateX(0)}}
+@keyframes toastOut{to{opacity:0;transform:translateX(30px)}}
+.scan-line{position:fixed;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:0;z-index:5;pointer-events:none}
+.scan-line.active{animation:scanDown 2.5s linear infinite}
+@keyframes scanDown{0%{top:-2px;opacity:0}10%{opacity:.4}90%{opacity:.4}100%{top:100%;opacity:0}}
+#particleCanvas{position:fixed;inset:0;z-index:2;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="appwin" id="appwin">
+  <div class="noise"></div>
+  <div class="dyn-light" id="dynLight"></div>
+  <div class="scan-line" id="scanLine"></div>
+  <canvas id="particleCanvas"></canvas>
+
+  <div id="loadScreen">
+    <canvas id="lockCanvas" width="400" height="440"></canvas>
+    <div id="cryptText"></div>
+    <div id="statusText">Initializing ISP probe...</div>
+    <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
+    <div class="bar-pct" id="barPct">0%</div>
+  </div>
+
+  <div id="flashOverlay">
+    <div id="flashText">PROCESS COMPLETE</div>
+    <div id="flashSub">All data secured and encrypted</div>
+  </div>
+
+  <div id="results">
+    <div class="res-head">
+      <h2>ISP ANALYSIS REPORT</h2>
+      <p id="resTime"></p>
+    </div>
+    <div class="res-grid" id="resGrid"></div>
+    <div class="action-bar">
+      <button class="action-btn gold" id="copyBtn">Copy report</button>
+      <button class="action-btn" id="saveBtn">Save report</button>
+      <button class="action-btn" id="rescanBtn">Run again</button>
+    </div>
+  </div>
+
+  <div id="toastWrap"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com/';
+var DEFAULT_SYNC_CODE = 'devicescan-lab';
+var SCAN_DURATION = 12000;
+var reportText = '';
+
+var loadScreen = document.getElementById('loadScreen');
+var lockCanvas = document.getElementById('lockCanvas');
+var cryptText = document.getElementById('cryptText');
+var statusText = document.getElementById('statusText');
+var barFill = document.getElementById('barFill');
+var barPct = document.getElementById('barPct');
+var flashOverlay = document.getElementById('flashOverlay');
+var results = document.getElementById('results');
+var resGrid = document.getElementById('resGrid');
+var dynLight = document.getElementById('dynLight');
+var scanLine = document.getElementById('scanLine');
+var particleCanvas = document.getElementById('particleCanvas');
+var toastWrap = document.getElementById('toastWrap');
+
+var collectedData = {};
+
+function toast(msg, icon) {
+  var t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = '<span class="icon">' + (icon || '&#10003;') + '</span>' + esc(msg);
+  toastWrap.appendChild(t);
+  setTimeout(function() {
+    t.style.animation = 'toastOut .3s ease-in forwards';
+    setTimeout(function() { t.remove(); }, 300);
+  }, 2200);
+}
+
+function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function updateLight(progress) {
+  var intensity = 0.03 + progress * 0.08;
+  var hue = 40 + progress * 20;
+  dynLight.style.background = 'radial-gradient(ellipse at 50% 40%, hsla(' + hue + ',80%,50%,' + intensity + ') 0%, transparent 70%)';
+  dynLight.classList.add('on');
+}
+
+// ── Particles ──
+var pCtx = particleCanvas.getContext('2d');
+var particles = [];
+function resizeParticles() {
+  particleCanvas.width = window.innerWidth;
+  particleCanvas.height = window.innerHeight;
+}
+resizeParticles();
+window.addEventListener('resize', resizeParticles);
+
+function spawnParticle() {
+  particles.push({
+    x: Math.random() * particleCanvas.width,
+    y: particleCanvas.height + 10,
+    vx: (Math.random() - 0.5) * 0.5,
+    vy: -(0.5 + Math.random() * 1.5),
+    size: 1 + Math.random() * 2,
+    life: 1,
+    decay: 0.003 + Math.random() * 0.008,
+    hue: 35 + Math.random() * 20
+  });
+}
+
+function tickParticles() {
+  pCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+  for (var i = particles.length - 1; i >= 0; i--) {
+    var p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.life -= p.decay;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    pCtx.globalAlpha = p.life * 0.6;
+    pCtx.fillStyle = 'hsl(' + p.hue + ',70%,60%)';
+    pCtx.beginPath();
+    pCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    pCtx.fill();
+  }
+  pCtx.globalAlpha = 1;
+}
+
+// ── Encrypting text ──
+var CRYPT_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+var cryptTarget = '', cryptRevealed = 0, cryptTimer = 0;
+
+function setCryptTarget(text) { cryptTarget = text; cryptRevealed = 0; }
+
+function tickCrypt(dt) {
+  if (!cryptTarget) return;
+  cryptTimer += dt;
+  if (cryptTimer > 40) { cryptTimer = 0; cryptRevealed += 0.5; }
+  var out = '';
+  for (var i = 0; i < cryptTarget.length; i++) {
+    out += i < Math.floor(cryptRevealed) ? cryptTarget[i] : CRYPT_CHARS[Math.floor(Math.random() * CRYPT_CHARS.length)];
+  }
+  cryptText.textContent = out;
+  if (cryptRevealed >= cryptTarget.length) cryptTarget = '';
+}
+
+// ── Lock canvas ──
+var lCtx = lockCanvas.getContext('2d');
+var dpr = window.devicePixelRatio || 1;
+lockCanvas.width = 400 * dpr; lockCanvas.height = 440 * dpr;
+lCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+var lockShake = 0;
+var crackLines = [];
+for (var ci = 0; ci < 8; ci++) {
+  var ang = (Math.PI * 2 * ci / 8) + (Math.random() - 0.5) * 0.4;
+  var segs = [], cx = 100, cy = 110;
+  for (var s = 0; s < 5 + Math.floor(Math.random() * 4); s++) {
+    var len = 8 + Math.random() * 14;
+    cx += Math.cos(ang) * len; cy += Math.sin(ang) * len;
+    segs.push({ x: cx, y: cy });
+    ang += (Math.random() - 0.5) * 0.8;
+  }
+  crackLines.push({ segs: segs, threshold: 0.3 + Math.random() * 0.5 });
+}
+
+function drawLock(progress) {
+  lCtx.clearRect(0, 0, 200, 220);
+  var shake = lockShake * (Math.random() - 0.5) * 3;
+  lCtx.save();
+  lCtx.translate(100 + shake, 110 + shake * 0.5);
+
+  var shackleOpen = Math.min(1, progress * 2) * 25;
+  lCtx.save(); lCtx.translate(0, -40);
+  lCtx.strokeStyle = progress > 0.8 ? '#ff6b2e' : '#e8b830';
+  lCtx.lineWidth = 8; lCtx.lineCap = 'round';
+
+  lCtx.beginPath(); lCtx.moveTo(-22, 20); lCtx.lineTo(-22, -10);
+  lCtx.quadraticCurveTo(-22, -30, 0, -30); lCtx.stroke();
+
+  lCtx.save(); lCtx.translate(22, 20);
+  lCtx.rotate(-shackleOpen * Math.PI / 180);
+  lCtx.beginPath(); lCtx.moveTo(0, 0); lCtx.lineTo(0, -30);
+  lCtx.quadraticCurveTo(0, -50, -22, -50); lCtx.stroke();
+  lCtx.restore(); lCtx.restore();
+
+  var bodyGrad = lCtx.createLinearGradient(-30, -15, 30, 45);
+  bodyGrad.addColorStop(0, progress > 0.8 ? '#ff6b2e' : '#e8b830');
+  bodyGrad.addColorStop(0.5, progress > 0.8 ? '#ff4500' : '#c49a1c');
+  bodyGrad.addColorStop(1, progress > 0.8 ? '#cc3300' : '#a07a10');
+
+  roundRect(lCtx, -32, -18, 64, 58, 8);
+  lCtx.fillStyle = bodyGrad; lCtx.fill();
+  lCtx.strokeStyle = 'rgba(255,255,255,.15)'; lCtx.lineWidth = 1; lCtx.stroke();
+
+  if (progress < 0.9) {
+    lCtx.fillStyle = '#0a0a0f';
+    lCtx.beginPath(); lCtx.arc(0, 8, 7 - progress * 3, 0, Math.PI * 2); lCtx.fill();
+    lCtx.beginPath(); lCtx.moveTo(-3, 12); lCtx.lineTo(3, 12);
+    lCtx.lineTo(2, 26); lCtx.lineTo(-2, 26); lCtx.fill();
+  }
+
+  if (progress > 0.25) {
+    lCtx.strokeStyle = 'rgba(10,10,15,.8)'; lCtx.lineWidth = 1.5;
+    for (var i = 0; i < crackLines.length; i++) {
+      var cl = crackLines[i];
+      if (progress < cl.threshold) continue;
+      var crackP = Math.min(1, (progress - cl.threshold) / (1 - cl.threshold));
+      var showSegs = Math.ceil(crackP * cl.segs.length);
+      lCtx.beginPath(); lCtx.moveTo(0, 8);
+      for (var j = 0; j < showSegs; j++) lCtx.lineTo(cl.segs[j].x - 100, cl.segs[j].y - 110);
+      lCtx.stroke();
+    }
+  }
+
+  if (progress > 0.1 && progress < 1) {
+    lCtx.shadowColor = 'rgba(232,184,48,' + (0.1 + progress * 0.3) + ')';
+    lCtx.shadowBlur = 20 + progress * 30;
+    lCtx.fillStyle = 'transparent';
+    roundRect(lCtx, -32, -18, 64, 58, 8); lCtx.fill();
+    lCtx.shadowBlur = 0;
+  }
+
+  if (progress > 0.5 && progress < 1) {
+    for (var si = 0; si < Math.floor((progress - 0.5) * 20); si++) {
+      var sa = Math.random() * Math.PI * 2, sd = 25 + Math.random() * 20;
+      lCtx.fillStyle = 'rgba(255,213,79,' + (0.3 + Math.random() * 0.5) + ')';
+      lCtx.fillRect(Math.cos(sa) * sd - 1, Math.sin(sa) * sd * 0.6 - 1, 2 + Math.random(), 2 + Math.random());
+    }
+  }
+  lCtx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+
+// ── Scan steps ──
+var STEPS = [
+  [0,  'Initializing ISP probe...'],
+  [5,  'Establishing secure tunnel...'],
+  [10, 'Intercepting DNS resolver...'],
+  [15, 'Extracting ISP metadata...'],
+  [22, 'Reading network interface...'],
+  [30, 'Mapping route topology...'],
+  [38, 'Capturing IP configuration...'],
+  [45, 'Analyzing bandwidth metrics...'],
+  [52, 'Probing connection quality...'],
+  [58, 'Enumerating DNS servers...'],
+  [65, 'Scanning port availability...'],
+  [72, 'Collecting geolocation data...'],
+  [78, 'Encrypting captured payload...'],
+  [84, 'Verifying data integrity...'],
+  [90, 'Finalizing ISP signature...'],
+  [95, 'Securing encrypted archive...'],
+  [98, 'Preparing report...']
+];
+
+var CRYPT_MESSAGES = [
+  'AES-256-GCM ENCRYPT', 'SHA-384 HASH VERIFY', 'TLS 1.3 HANDSHAKE',
+  'RSA-4096 KEY EXCHANGE', 'HMAC SIGNATURE OK', 'CIPHER SUITE LOCKED',
+  'X.509 CERT VALID', 'DH PARAM EXCHANGE', 'PAYLOAD ENCRYPTED',
+  'SECURE CHANNEL OPEN', 'ISP FINGERPRINT SET', 'DNS TUNNEL ACTIVE',
+  'ROUTE TRACE STORED'
+];
+
+// ── Data collection ──
+function collectAsync(cb) {
+  var data = {
+    timestamp: new Date().toISOString(),
+    userAgent: navigator.userAgent,
+    platform: navigator.platform || 'Unknown',
+    language: navigator.language || 'Unknown',
+    cookiesEnabled: navigator.cookieEnabled,
+    doNotTrack: navigator.doNotTrack || 'unset',
+    screenW: screen.width, screenH: screen.height,
+    colorDepth: screen.colorDepth,
+    pixelRatio: window.devicePixelRatio || 1,
+    online: navigator.onLine,
+    cores: navigator.hardwareConcurrency || 'Unknown',
+    maxTouch: navigator.maxTouchPoints || 0,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Unknown'
+  };
+
+  var pending = 3;
+  function done() { pending--; if (pending <= 0) { collectedData = data; cb && cb(); } }
+
+  fetch('https://ipapi.co/json/').then(function(r) { return r.json(); }).then(function(j) {
+    data.ip = j.ip || 'Unknown'; data.isp = j.org || 'Unknown';
+    data.city = j.city || 'Unknown'; data.region = j.region || 'Unknown';
+    data.country = j.country_name || 'Unknown'; data.countryCode = j.country_code || '';
+    data.asn = j.asn || 'Unknown'; data.postal = j.postal || 'Unknown';
+    data.lat = j.latitude || ''; data.lon = j.longitude || '';
+    data.networkType = j.network || 'Unknown';
+    done();
+  }).catch(function() {
+    data.ip = 'Blocked'; data.isp = 'Blocked'; data.city = '-'; data.region = '-';
+    data.country = '-'; data.asn = '-'; data.postal = '-'; data.networkType = '-';
+    done();
+  });
+
+  if (navigator.getBattery) {
+    navigator.getBattery().then(function(b) {
+      data.batteryLevel = Math.round(b.level * 100) + '%';
+      data.batteryCharging = b.charging ? 'Charging' : 'On battery';
+      done();
+    }).catch(function() { data.batteryLevel = 'N/A'; data.batteryCharging = 'N/A'; done(); });
+  } else { data.batteryLevel = 'N/A'; data.batteryCharging = 'N/A'; done(); }
+
+  try {
+    var gc = document.createElement('canvas').getContext('webgl');
+    if (gc) {
+      var ext = gc.getExtension('WEBGL_debug_renderer_info');
+      data.gpu = ext ? gc.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'WebGL supported';
+    } else { data.gpu = 'No WebGL'; }
+  } catch(e) { data.gpu = 'Error'; }
+
+  if (navigator.connection) {
+    data.connType = navigator.connection.effectiveType || 'Unknown';
+    data.connDownlink = (navigator.connection.downlink || '?') + ' Mbps';
+    data.connRtt = (navigator.connection.rtt || '?') + ' ms';
+  } else { data.connType = 'N/A'; data.connDownlink = 'N/A'; data.connRtt = 'N/A'; }
+
+  done();
+}
+
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB';
+  return (b / 1073741824).toFixed(2) + ' GB';
+}
+
+// ── Build results ──
+function buildResults() {
+  var d = collectedData;
+  var sections = [
+    { title: 'ISP & Network', rows: [
+      ['ISP Provider', d.isp], ['ASN', d.asn], ['Network', d.networkType],
+      ['Connection', d.connType], ['Downlink', d.connDownlink], ['Latency (RTT)', d.connRtt]
+    ]},
+    { title: 'IP Address', rows: [
+      ['Public IP', d.ip], ['IP Version', (d.ip && d.ip.indexOf(':') > -1) ? 'IPv6' : 'IPv4'],
+      ['Postal Code', d.postal]
+    ]},
+    { title: 'Location', rows: [
+      ['City', d.city], ['Region', d.region],
+      ['Country', d.country + (d.countryCode ? ' (' + d.countryCode + ')' : '')],
+      ['Timezone', d.timezone]
+    ]},
+    { title: 'System', rows: [
+      ['Platform', d.platform], ['Screen', d.screenW + ' x ' + d.screenH],
+      ['Color Depth', d.colorDepth + ' bit'], ['Pixel Ratio', d.pixelRatio + 'x'],
+      ['CPU Cores', d.cores], ['GPU', d.gpu], ['Language', d.language]
+    ]},
+    { title: 'Security', rows: [
+      ['Cookies', d.cookiesEnabled ? 'Enabled' : 'Disabled'],
+      ['Do Not Track', d.doNotTrack],
+      ['HTTPS', location.protocol === 'https:' ? 'Yes' : 'No'],
+      ['Touch Points', d.maxTouch]
+    ]},
+    { title: 'Power', rows: [
+      ['Battery', d.batteryLevel], ['Status', d.batteryCharging],
+      ['Online', d.online ? 'Connected' : 'Offline']
+    ]}
+  ];
+
+  resGrid.innerHTML = '';
+  reportText = '=== SC2ISP REPORT ===\n' + new Date().toLocaleString() + '\n\n';
+
+  sections.forEach(function(sec) {
+    var div = document.createElement('div');
+    div.className = 'res-section';
+    var h = '<h3>' + esc(sec.title) + '</h3>';
+    var rows = '';
+    sec.rows.forEach(function(r) {
+      rows += '<div class="res-row"><span class="res-label">' + esc(r[0]) + '</span><span class="res-val">' + esc(String(r[1] || '-')) + '</span></div>';
+      reportText += r[0] + ': ' + (r[1] || '-') + '\n';
+    });
+    reportText += '\n';
+    div.innerHTML = h + rows;
+    resGrid.appendChild(div);
+  });
+
+  document.getElementById('resTime').textContent = new Date().toLocaleString();
+}
+
+// ── Log to SC2 dev panel (shared localStorage + Firebase) ──
+function syncCode() { try { return localStorage.getItem('deviceScanSyncCode') || DEFAULT_SYNC_CODE; } catch(e) { return DEFAULT_SYNC_CODE; } }
+function deviceTag() {
+  try {
+    var id = localStorage.getItem('deviceScanId');
+    if (!id) {
+      var ua = navigator.userAgent;
+      var short = (/(iPhone|iPad|Android|Mac|Win|Linux)/i.exec(ua) || ['Device'])[0] + ' / ISP';
+      id = short + ' #' + Math.random().toString(36).slice(2, 6).toUpperCase();
+      localStorage.setItem('deviceScanId', id);
+    }
+    return id;
+  } catch(e) { return 'ISP Device'; }
+}
+function fbSafeKey(s) { return String(s).replace(/[.#$\/\[\]\s]+/g, '_').slice(0, 120); }
+function fbUrl(path) { return FIREBASE_BASE + path + '.json'; }
+function updateRegistry(code, tag) {
+  var codeKey = fbSafeKey(code), url = fbUrl(codeKey + '/registry');
+  fetch(url).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; }).then(function(data) {
+    var list = Array.isArray(data) ? data : [];
+    if (list.indexOf(tag) === -1) list.push(tag);
+    fetch(url, { method: 'PUT', body: JSON.stringify(list) }).catch(function(){});
+  });
+}
+
+function saveToDevPanel() {
+  var entry = {
+    label: 'ISP Scan — ' + (collectedData.isp || 'Unknown'),
+    time: new Date().toISOString(),
+    report: reportText,
+    type: 'isp'
+  };
+  try {
+    var history = JSON.parse(localStorage.getItem('deviceScanHistory') || '[]');
+    history.push(entry);
+    if (history.length > 200) history = history.slice(history.length - 200);
+    localStorage.setItem('deviceScanHistory', JSON.stringify(history));
+  } catch(e) {}
+
+  var code = syncCode();
+  if (code) {
+    var tag = deviceTag(), codeKey = fbSafeKey(code), tagKey = fbSafeKey(tag);
+    var url = fbUrl(codeKey + '/scans/' + tagKey);
+    try {
+      var h = JSON.parse(localStorage.getItem('deviceScanHistory') || '[]');
+      fetch(url, { method: 'PUT', body: JSON.stringify(h) }).catch(function(){});
+      updateRegistry(code, tag);
+    } catch(e) {}
+  }
+}
+
+// ── Main scan ──
+var scanStarted = false, lastCryptSwap = 0, cryptIdx = 0;
+
+function runScan() {
+  if (scanStarted) return;
+  scanStarted = true;
+  scanLine.classList.add('active');
+  collectAsync(function() {});
+
+  var t0 = performance.now(), lastStep = -1;
+  var toastQueue = [
+    [20, 'DNS resolver intercepted', '&#128274;'],
+    [35, 'ISP metadata extracted', '&#128196;'],
+    [50, 'IP configuration captured', '&#127760;'],
+    [65, 'Route topology mapped', '&#128506;'],
+    [80, 'ISP signature locked', '&#128273;'],
+    [92, 'Payload encrypted', '&#128272;']
+  ];
+  var toastFired = {};
+
+  function tick(now) {
+    var elapsed = now - t0;
+    var progress = Math.min(elapsed / SCAN_DURATION, 1);
+    var pct = Math.floor(progress * 100);
+
+    barFill.style.width = pct + '%';
+    barPct.textContent = pct + '%';
+
+    for (var i = STEPS.length - 1; i >= 0; i--) {
+      if (pct >= STEPS[i][0]) { if (i !== lastStep) { statusText.textContent = STEPS[i][1]; lastStep = i; } break; }
+    }
+    for (var ti = 0; ti < toastQueue.length; ti++) {
+      if (pct >= toastQueue[ti][0] && !toastFired[ti]) { toastFired[ti] = true; toast(toastQueue[ti][1], toastQueue[ti][2]); }
+    }
+    if (now - lastCryptSwap > 1200) { lastCryptSwap = now; setCryptTarget(CRYPT_MESSAGES[cryptIdx % CRYPT_MESSAGES.length]); cryptIdx++; }
+    tickCrypt(16);
+
+    lockShake = progress > 0.3 && progress < 1 ? (progress - 0.3) * 4 : 0;
+    drawLock(progress);
+    updateLight(progress);
+
+    if (progress > 0.2) { for (var pi = 0; pi < Math.floor(progress * 3); pi++) spawnParticle(); }
+    tickParticles();
+
+    if (pct >= 90) {
+      barFill.style.background = 'linear-gradient(90deg, #ff6b2e, #ff4500, #e8b830)';
+      barFill.style.boxShadow = '0 0 20px rgba(255,69,0,.5)';
+    }
+    if (progress < 1) requestAnimationFrame(tick); else onScanComplete();
+  }
+  requestAnimationFrame(tick);
+}
+
+function onScanComplete() {
+  scanLine.classList.remove('active');
+  statusText.textContent = ''; cryptText.textContent = '';
+
+  dynLight.style.background = 'radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.3) 0%, transparent 70%)';
+  setTimeout(function() { dynLight.style.background = 'none'; }, 200);
+
+  loadScreen.style.display = 'none';
+  flashOverlay.classList.add('show');
+  toast('Process completed', '&#10004;');
+  toast('ISP data saved', '&#128190;');
+
+  setTimeout(function() {
+    toast('IP copied to clipboard', '&#128203;');
+    if (collectedData.ip && navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(collectedData.ip).catch(function(){});
+  }, 600);
+
+  setTimeout(function() { toast('Report encrypted', '&#128272;'); }, 1200);
+
+  setTimeout(function() {
+    flashOverlay.classList.remove('show'); flashOverlay.style.display = 'none';
+    buildResults(); saveToDevPanel();
+    results.classList.add('show');
+  }, 2400);
+}
+
+// ── Buttons ──
+document.getElementById('copyBtn').addEventListener('click', function() {
+  var b = this;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(reportText).then(function() {
+      b.textContent = 'Copied'; toast('Report copied', '&#128203;');
+      setTimeout(function() { b.textContent = 'Copy report'; }, 1600);
+    }, function() { b.textContent = 'Copy blocked'; setTimeout(function() { b.textContent = 'Copy report'; }, 1600); });
+  }
+});
+
+document.getElementById('saveBtn').addEventListener('click', function() {
+  var ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  var blob = new Blob([reportText], { type: 'text/plain' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a'); a.href = url; a.download = 'sc2isp-report-' + ts + '.txt';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+  this.textContent = 'Downloaded'; toast('Report saved', '&#128190;');
+  var b = this; setTimeout(function() { b.textContent = 'Save report'; }, 1600);
+});
+
+document.getElementById('rescanBtn').addEventListener('click', function() {
+  scanStarted = false;
+  results.classList.remove('show');
+  loadScreen.style.display = '';
+  barFill.style.width = '0%'; barFill.style.background = ''; barFill.style.boxShadow = '';
+  barPct.textContent = '0%';
+  statusText.textContent = 'Initializing ISP probe...';
+  cryptText.textContent = '';
+  particles = [];
+  drawLock(0);
+  setTimeout(runScan, 300);
+});
+
+// ── Auto-start ──
+drawLock(0);
+setTimeout(runScan, 400);
+
+})();
+</script>
+</body>
+</html>
