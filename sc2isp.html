@@ -9,53 +9,56 @@
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
 :root{
   --red:#e83030;--red2:#c41c1c;--red3:#ff4f4f;--bright:#ff6b6b;
-  --dark:#0a0a0f;--dark2:#111118;
-  --ink:#e8e8f0;--dim:rgba(232,232,240,.65);--faint:rgba(232,232,240,.12);
+  --dark:#0a0a0f;--ink:#e8e8f0;--dim:rgba(232,232,240,.65);--faint:rgba(232,232,240,.12);
 }
 html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-family:'Inter',system-ui,sans-serif;color:var(--ink)}
-.appwin{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#1f1015 0%,#0a0a0f 70%);overflow:hidden}
+.appwin{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#1a0a0a 0%,#0a0a0f 70%);overflow:hidden}
 .noise{position:fixed;inset:0;opacity:.03;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");pointer-events:none;z-index:999}
-.dyn-light{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity .4s}
+#codeCanvas{position:fixed;inset:0;z-index:1;pointer-events:none}
+#bugCanvas{position:fixed;inset:0;z-index:2;pointer-events:none}
+#particleCanvas{position:fixed;inset:0;z-index:3;pointer-events:none}
+.dyn-light{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .4s}
 .dyn-light.on{opacity:1}
-#loadScreen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
-#lockCanvas{width:min(280px,65vw);height:min(280px,65vw)}
-#cryptText{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--red3);letter-spacing:2px;text-align:center;min-height:20px;opacity:.8}
-#statusText{font-family:'Inter',sans-serif;font-size:14px;font-weight:500;color:var(--dim);text-align:center;min-height:20px;letter-spacing:.5px}
-.bar-wrap{width:min(300px,75vw);height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;position:relative}
+.scan-line{position:fixed;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--red),transparent);opacity:0;z-index:5;pointer-events:none}
+.scan-line.active{animation:scanDown 2.5s linear infinite}
+@keyframes scanDown{0%{top:-2px;opacity:0}10%{opacity:.4}90%{opacity:.4}100%{top:100%;opacity:0}}
+#loadScreen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#cryptText{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--red3);letter-spacing:2px;text-align:center;min-height:20px;opacity:.9}
+#statusText{font-family:'Inter',sans-serif;font-size:15px;font-weight:500;color:var(--dim);text-align:center;min-height:22px;letter-spacing:.5px}
+.bar-wrap{width:min(300px,75vw);height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden}
 .bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--red2),var(--red),var(--red3));border-radius:3px;transition:width .15s linear;box-shadow:0 0 12px rgba(232,48,48,.4)}
-.bar-pct{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--red3);margin-top:4px;text-align:center}
+.bar-pct{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--red3);margin-top:4px;text-align:center;font-weight:600}
 #flashOverlay{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:rgba(10,10,15,.95)}
 #flashOverlay.show{display:flex}
-#flashText{font-family:'Inter',sans-serif;font-size:clamp(28px,6vw,48px);font-weight:700;color:var(--red3);text-shadow:0 0 40px rgba(232,48,48,.6),0 0 80px rgba(232,48,48,.3);letter-spacing:4px;opacity:0;transform:scale(.8);animation:flashIn .6s ease-out forwards}
+#flashText{font-family:'Inter',sans-serif;font-size:clamp(28px,7vw,52px);font-weight:700;color:var(--red3);text-shadow:0 0 40px rgba(232,48,48,.6),0 0 80px rgba(232,48,48,.3);letter-spacing:4px;opacity:0;transform:scale(.8);animation:flashIn .6s ease-out forwards}
 #flashSub{font-size:14px;color:var(--dim);opacity:0;animation:fadeUp .5s ease-out .4s forwards}
 @keyframes flashIn{to{opacity:1;transform:scale(1)}}
 @keyframes fadeUp{to{opacity:1}}
 #doneScreen{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px}
 #doneScreen.show{display:flex}
 #doneIcon{font-size:64px;opacity:0;transform:scale(0);animation:popIn .5s cubic-bezier(.175,.885,.32,1.275) forwards}
-#doneLabel{font-family:'Inter',sans-serif;font-size:18px;font-weight:600;color:var(--red3);letter-spacing:1px;opacity:0;animation:fadeUp .4s ease-out .3s forwards}
+#doneLabel{font-family:'Inter',sans-serif;font-size:20px;font-weight:700;color:var(--red3);letter-spacing:2px;opacity:0;animation:fadeUp .4s ease-out .3s forwards;text-shadow:0 0 20px rgba(232,48,48,.4)}
 #doneSub{font-size:13px;color:var(--dim);opacity:0;animation:fadeUp .4s ease-out .5s forwards}
 @keyframes popIn{to{opacity:1;transform:scale(1)}}
 #toastWrap{position:fixed;top:20px;right:20px;z-index:50;display:flex;flex-direction:column;gap:8px}
-.toast{font-family:'JetBrains Mono',monospace;font-size:12px;padding:10px 16px;border-radius:8px;background:rgba(10,10,15,.9);border:1px solid rgba(232,48,48,.2);color:var(--ink);opacity:0;transform:translateX(30px);animation:toastIn .3s ease-out forwards;display:flex;align-items:center;gap:8px;backdrop-filter:blur(12px)}
+.toast{font-family:'JetBrains Mono',monospace;font-size:12px;padding:10px 16px;border-radius:8px;background:rgba(10,10,15,.92);border:1px solid rgba(232,48,48,.2);color:var(--ink);opacity:0;transform:translateX(30px);animation:toastIn .3s ease-out forwards;display:flex;align-items:center;gap:8px;backdrop-filter:blur(12px)}
 .toast .icon{font-size:14px}
 @keyframes toastIn{to{opacity:1;transform:translateX(0)}}
 @keyframes toastOut{to{opacity:0;transform:translateX(30px)}}
-.scan-line{position:fixed;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--red),transparent);opacity:0;z-index:5;pointer-events:none}
-.scan-line.active{animation:scanDown 2.5s linear infinite}
-@keyframes scanDown{0%{top:-2px;opacity:0}10%{opacity:.4}90%{opacity:.4}100%{top:100%;opacity:0}}
-#particleCanvas{position:fixed;inset:0;z-index:2;pointer-events:none}
+#screenShake{position:fixed;inset:0;z-index:0}
 </style>
 </head>
 <body>
+<div id="screenShake">
 <div class="appwin" id="appwin">
   <div class="noise"></div>
+  <canvas id="codeCanvas"></canvas>
+  <canvas id="bugCanvas"></canvas>
+  <canvas id="particleCanvas"></canvas>
   <div class="dyn-light" id="dynLight"></div>
   <div class="scan-line" id="scanLine"></div>
-  <canvas id="particleCanvas"></canvas>
 
   <div id="loadScreen">
-    <canvas id="lockCanvas" width="640" height="640"></canvas>
     <div id="cryptText"></div>
     <div id="statusText">Initializing ISP probe...</div>
     <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
@@ -75,6 +78,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-fam
 
   <div id="toastWrap"></div>
 </div>
+</div>
 
 <script>
 (function(){
@@ -84,9 +88,8 @@ var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com/';
 var DEFAULT_SYNC_CODE = 'devicescan-lab';
 var SCAN_DURATION = 12000;
 var reportText = '';
-
+var screenShake = document.getElementById('screenShake');
 var loadScreen = document.getElementById('loadScreen');
-var lockCanvas = document.getElementById('lockCanvas');
 var cryptText = document.getElementById('cryptText');
 var statusText = document.getElementById('statusText');
 var barFill = document.getElementById('barFill');
@@ -96,9 +99,11 @@ var doneScreen = document.getElementById('doneScreen');
 var dynLight = document.getElementById('dynLight');
 var scanLine = document.getElementById('scanLine');
 var particleCanvas = document.getElementById('particleCanvas');
+var codeCanvas = document.getElementById('codeCanvas');
+var bugCanvas = document.getElementById('bugCanvas');
 var toastWrap = document.getElementById('toastWrap');
-
 var collectedData = {};
+var scanProgress = 0;
 
 function toast(msg, icon) {
   var t = document.createElement('div');
@@ -110,46 +115,49 @@ function toast(msg, icon) {
     setTimeout(function() { t.remove(); }, 300);
   }, 2200);
 }
-
 function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 
 function updateLight(progress) {
-  var intensity = 0.03 + progress * 0.1;
-  dynLight.style.background = 'radial-gradient(ellipse at 50% 40%, hsla(0,80%,50%,' + intensity + ') 0%, transparent 70%)';
+  var intensity = 0.03 + progress * 0.12;
+  dynLight.style.background = 'radial-gradient(ellipse at 50% 40%, hsla(0,80%,45%,' + intensity + ') 0%, transparent 70%)';
   dynLight.classList.add('on');
 }
 
 // ── Particles ──
 var pCtx = particleCanvas.getContext('2d');
 var particles = [];
-function resizeParticles() {
-  particleCanvas.width = window.innerWidth;
-  particleCanvas.height = window.innerHeight;
+function resizeAll() {
+  var w = window.innerWidth, h = window.innerHeight;
+  particleCanvas.width = w; particleCanvas.height = h;
+  codeCanvas.width = w; codeCanvas.height = h;
+  bugCanvas.width = w; bugCanvas.height = h;
+  initCodeGrid();
 }
-resizeParticles();
-window.addEventListener('resize', resizeParticles);
+resizeAll();
+window.addEventListener('resize', resizeAll);
 
-function spawnParticle() {
-  particles.push({
-    x: Math.random() * particleCanvas.width,
-    y: particleCanvas.height + 10,
-    vx: (Math.random() - 0.5) * 0.5,
-    vy: -(0.5 + Math.random() * 1.5),
-    size: 1 + Math.random() * 2,
-    life: 1,
-    decay: 0.003 + Math.random() * 0.008,
-    hue: 355 + Math.random() * 20
-  });
+function spawnParticle(x, y, hue, count) {
+  for (var i = 0; i < (count || 1); i++) {
+    particles.push({
+      x: x !== undefined ? x : Math.random() * particleCanvas.width,
+      y: y !== undefined ? y : particleCanvas.height + 10,
+      vx: (Math.random() - 0.5) * (count ? 4 : 0.5),
+      vy: count ? -(1 + Math.random() * 4) : -(0.5 + Math.random() * 1.5),
+      size: 1 + Math.random() * (count ? 3 : 2),
+      life: 1,
+      decay: 0.005 + Math.random() * 0.01,
+      hue: hue !== undefined ? hue : (355 + Math.random() * 20)
+    });
+  }
 }
-
 function tickParticles() {
   pCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
   for (var i = particles.length - 1; i >= 0; i--) {
     var p = particles[i];
     p.x += p.vx; p.y += p.vy; p.life -= p.decay;
     if (p.life <= 0) { particles.splice(i, 1); continue; }
-    pCtx.globalAlpha = p.life * 0.6;
-    pCtx.fillStyle = 'hsl(' + (p.hue % 360) + ',70%,60%)';
+    pCtx.globalAlpha = p.life * 0.7;
+    pCtx.fillStyle = 'hsl(' + (p.hue % 360) + ',70%,55%)';
     pCtx.beginPath();
     pCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
     pCtx.fill();
@@ -160,9 +168,7 @@ function tickParticles() {
 // ── Encrypting text ──
 var CRYPT_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
 var cryptTarget = '', cryptRevealed = 0, cryptTimer = 0;
-
 function setCryptTarget(text) { cryptTarget = text; cryptRevealed = 0; }
-
 function tickCrypt(dt) {
   if (!cryptTarget) return;
   cryptTimer += dt;
@@ -175,268 +181,419 @@ function tickCrypt(dt) {
   if (cryptRevealed >= cryptTarget.length) cryptTarget = '';
 }
 
-// ── Lock canvas — big realistic padlock (RED theme) ──
-var lCtx = lockCanvas.getContext('2d');
-var dpr = window.devicePixelRatio || 1;
-lockCanvas.width = 640 * dpr; lockCanvas.height = 640 * dpr;
-lCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+// ═══════════════════════════════════════════
+// ── SCROLLING CODE BACKGROUND ──
+// ═══════════════════════════════════════════
+var cCtx = codeCanvas.getContext('2d');
+var CHAR_W = 9, CHAR_H = 16;
+var gridCols = 0, gridRows = 0;
+var codeGrid = []; // each cell: { ch, state, timer, origCh }
+// states: 0=normal, 1=corrupting(red), 2=dead(gray)
+var scrollOffset = 0;
 
-// Lock centered in a 320x320 coordinate space
-var LCX = 160, LCY = 170;
-var lockShake = 0;
+var CODE_LINES = [
+  'function decrypt(payload, key) {',
+  '  var iv = crypto.getRandomValues(16);',
+  '  var cipher = AES.create(key, iv);',
+  '  if (!cipher.verify()) return null;',
+  '  return cipher.transform(payload);',
+  '}',
+  '',
+  'async function probeISP(target) {',
+  '  var dns = await resolve(target);',
+  '  var route = traceroute(dns.ip);',
+  '  for (var i = 0; i < route.hops; i++) {',
+  '    var node = route.hop(i);',
+  '    if (node.asn !== local.asn) {',
+  '      log("BORDER: " + node.isp);',
+  '      capture(node.metadata);',
+  '    }',
+  '  }',
+  '  return encrypt(report);',
+  '}',
+  '',
+  'var SCAN_VECTORS = [',
+  '  "dns.resolver.intercept",',
+  '  "bgp.route.topology",',
+  '  "tcp.fingerprint.os",',
+  '  "tls.cert.chain",',
+  '  "http.header.leak",',
+  '  "udp.port.sweep",',
+  '];',
+  '',
+  'class PacketSniffer {',
+  '  constructor(iface) {',
+  '    this.iface = iface;',
+  '    this.buffer = new Uint8Array(65536);',
+  '    this.captured = 0;',
+  '  }',
+  '  capture(filter) {',
+  '    var raw = this.iface.read();',
+  '    if (filter.match(raw.header)) {',
+  '      this.buffer.set(raw.data);',
+  '      this.captured++;',
+  '      emit("packet", raw);',
+  '    }',
+  '  }',
+  '}',
+  '',
+  'function hashFingerprint(data) {',
+  '  var h = SHA384.init();',
+  '  h.update(data.userAgent);',
+  '  h.update(data.plugins);',
+  '  h.update(data.canvas);',
+  '  return h.digest("hex");',
+  '}',
+  '',
+  'var TLS_CIPHERS = {',
+  '  "0x1301": "AES_128_GCM_SHA256",',
+  '  "0x1302": "AES_256_GCM_SHA384",',
+  '  "0x1303": "CHACHA20_POLY1305",',
+  '  "0xcca9": "ECDHE_ECDSA_CHA",',
+  '};',
+  '',
+  'function extractISPMeta(raw) {',
+  '  var asn = raw.bgp.origin_as;',
+  '  var prefix = raw.bgp.prefix;',
+  '  var peer = raw.bgp.peer_as;',
+  '  return {',
+  '    provider: whois(asn).org,',
+  '    network: prefix.toString(),',
+  '    upstream: whois(peer).org,',
+  '    latency: raw.rtt,',
+  '  };',
+  '}',
+  '',
+  'socket.on("data", function(buf) {',
+  '  var pkt = parse(buf);',
+  '  if (pkt.type === 0x06) {',
+  '    queue.push(pkt.payload);',
+  '    if (queue.length > MAX_Q) {',
+  '      flush(queue.splice(0));',
+  '    }',
+  '  }',
+  '});',
+];
 
-// Pre-generate crack lines
-var crackLines = [];
-for (var ci = 0; ci < 12; ci++) {
-  var ang = (Math.PI * 2 * ci / 12) + (Math.random() - 0.5) * 0.3;
-  var segs = [], ccx = 0, ccy = 0;
-  for (var s = 0; s < 6 + Math.floor(Math.random() * 5); s++) {
-    var len = 10 + Math.random() * 18;
-    ccx += Math.cos(ang) * len;
-    ccy += Math.sin(ang) * len;
-    segs.push({ x: ccx, y: ccy });
-    ang += (Math.random() - 0.5) * 0.7;
+function initCodeGrid() {
+  gridCols = Math.ceil(codeCanvas.width / CHAR_W) + 2;
+  gridRows = Math.ceil(codeCanvas.height / CHAR_H) + 4;
+  codeGrid = [];
+  for (var r = 0; r < gridRows; r++) {
+    var row = [];
+    var lineIdx = r % CODE_LINES.length;
+    var line = CODE_LINES[lineIdx];
+    for (var c = 0; c < gridCols; c++) {
+      row.push({
+        ch: c < line.length ? line[c] : ' ',
+        origCh: c < line.length ? line[c] : ' ',
+        state: 0,
+        timer: 0,
+        flicker: 0
+      });
+    }
+    codeGrid.push(row);
   }
-  crackLines.push({ segs: segs, threshold: 0.25 + Math.random() * 0.5 });
 }
 
-function drawLock(progress) {
-  lCtx.clearRect(0, 0, 320, 320);
-  var shake = lockShake * (Math.random() - 0.5) * 5;
-  lCtx.save();
-  lCtx.translate(LCX + shake, LCY + shake * 0.4);
+function corruptCell(row, col) {
+  if (row < 0 || row >= gridRows || col < 0 || col >= gridCols) return;
+  var cell = codeGrid[row][col];
+  if (cell.state === 0 && cell.ch !== ' ') {
+    cell.state = 1;
+    cell.timer = 0;
+    cell.flicker = 60 + Math.random() * 40;
+  }
+}
 
-  var isHot = progress > 0.8;
-  // Red palette
-  var mainColor = isHot ? '#ff2200' : '#cc2222';
-  var midColor = isHot ? '#dd0000' : '#aa1818';
-  var darkColor = isHot ? '#990000' : '#771010';
-  var highlightColor = isHot ? '#ff6644' : '#ee4444';
-
-  // ── Shackle ──
-  var shackleOpenAngle = Math.min(1, progress * 1.8) * 35;
-  var shackleW = 38;
-  var shackleH = 55;
-  var shackleThick = 13;
-  var shackleTop = -80;
-
-  lCtx.save();
-  lCtx.translate(0, shackleTop);
-
-  var shGrad = lCtx.createLinearGradient(-shackleW, 0, shackleW, 0);
-  shGrad.addColorStop(0, darkColor);
-  shGrad.addColorStop(0.3, mainColor);
-  shGrad.addColorStop(0.5, highlightColor);
-  shGrad.addColorStop(0.7, mainColor);
-  shGrad.addColorStop(1, darkColor);
-
-  lCtx.strokeStyle = shGrad;
-  lCtx.lineWidth = shackleThick;
-  lCtx.lineCap = 'round';
-  lCtx.lineJoin = 'round';
-
-  // Left side (fixed)
-  lCtx.beginPath();
-  lCtx.moveTo(-shackleW, 30);
-  lCtx.lineTo(-shackleW, -10);
-  lCtx.quadraticCurveTo(-shackleW, -shackleH, 0, -shackleH);
-  lCtx.stroke();
-
-  // Right side (opens)
-  lCtx.save();
-  lCtx.translate(shackleW, 30);
-  lCtx.rotate(-shackleOpenAngle * Math.PI / 180);
-  lCtx.beginPath();
-  lCtx.moveTo(0, 0);
-  lCtx.lineTo(0, -40);
-  lCtx.quadraticCurveTo(0, -shackleH - 30, -shackleW, -shackleH - 30);
-  lCtx.stroke();
-  lCtx.restore();
-
-  // Shackle highlight
-  lCtx.strokeStyle = 'rgba(255,255,255,.15)';
-  lCtx.lineWidth = 2;
-  lCtx.beginPath();
-  lCtx.moveTo(-shackleW + 4, 20);
-  lCtx.lineTo(-shackleW + 4, -8);
-  lCtx.quadraticCurveTo(-shackleW + 4, -shackleH + 4, 0, -shackleH + 4);
-  lCtx.stroke();
-
-  lCtx.restore();
-
-  // ── Lock body ──
-  var bodyW = 105, bodyH = 95;
-  var bodyX = -bodyW / 2, bodyY = -bodyH / 2 + 10;
-  var bodyR = 12;
-
-  // Body shadow
-  lCtx.shadowColor = 'rgba(200,0,0,.3)';
-  lCtx.shadowBlur = 25;
-  lCtx.shadowOffsetY = 8;
-  roundRect(lCtx, bodyX, bodyY, bodyW, bodyH, bodyR);
-  lCtx.fillStyle = darkColor;
-  lCtx.fill();
-  lCtx.shadowColor = 'transparent';
-  lCtx.shadowBlur = 0;
-  lCtx.shadowOffsetY = 0;
-
-  // Body main gradient
-  var bodyGrad = lCtx.createLinearGradient(bodyX, bodyY, bodyX, bodyY + bodyH);
-  bodyGrad.addColorStop(0, mainColor);
-  bodyGrad.addColorStop(0.15, highlightColor);
-  bodyGrad.addColorStop(0.4, mainColor);
-  bodyGrad.addColorStop(0.7, midColor);
-  bodyGrad.addColorStop(1, darkColor);
-  roundRect(lCtx, bodyX, bodyY, bodyW, bodyH, bodyR);
-  lCtx.fillStyle = bodyGrad;
-  lCtx.fill();
-
-  // Body edge highlight
-  lCtx.strokeStyle = 'rgba(255,255,255,.15)';
-  lCtx.lineWidth = 1.5;
-  roundRect(lCtx, bodyX, bodyY, bodyW, bodyH, bodyR);
-  lCtx.stroke();
-
-  // Top highlight strip
-  lCtx.fillStyle = 'rgba(255,255,255,.1)';
-  roundRect(lCtx, bodyX + 3, bodyY + 3, bodyW - 6, 14, bodyR - 2);
-  lCtx.fill();
-
-  // Bottom shadow strip
-  lCtx.fillStyle = 'rgba(0,0,0,.15)';
-  roundRect(lCtx, bodyX + 3, bodyY + bodyH - 16, bodyW - 6, 13, bodyR - 2);
-  lCtx.fill();
-
-  // Side reflections
-  var sideGrad = lCtx.createLinearGradient(bodyX, 0, bodyX + 18, 0);
-  sideGrad.addColorStop(0, 'rgba(255,255,255,.08)');
-  sideGrad.addColorStop(1, 'transparent');
-  lCtx.fillStyle = sideGrad;
-  lCtx.fillRect(bodyX + 3, bodyY + 14, 15, bodyH - 28);
-
-  // ── Keyhole ──
-  if (progress < 0.92) {
-    var khY = bodyY + bodyH * 0.38;
-    var khR = 10 - progress * 4;
-
-    lCtx.fillStyle = 'rgba(0,0,0,.6)';
-    lCtx.beginPath();
-    lCtx.arc(1, khY + 1, khR + 2, 0, Math.PI * 2);
-    lCtx.fill();
-
-    lCtx.fillStyle = '#0a0a0f';
-    lCtx.beginPath();
-    lCtx.arc(0, khY, khR, 0, Math.PI * 2);
-    lCtx.fill();
-
-    var slotW = khR * 0.5;
-    var slotH = khR * 2.2;
-    lCtx.fillStyle = '#0a0a0f';
-    lCtx.beginPath();
-    lCtx.moveTo(-slotW, khY + khR * 0.3);
-    lCtx.lineTo(slotW, khY + khR * 0.3);
-    lCtx.lineTo(slotW * 0.6, khY + slotH);
-    lCtx.lineTo(-slotW * 0.6, khY + slotH);
-    lCtx.closePath();
-    lCtx.fill();
-
-    lCtx.fillStyle = 'rgba(255,60,60,.15)';
-    lCtx.beginPath();
-    lCtx.arc(-2, khY - 2, khR * 0.4, 0, Math.PI * 2);
-    lCtx.fill();
+function drawCode(dt) {
+  scrollOffset += dt * 0.012;
+  if (scrollOffset >= CHAR_H) {
+    scrollOffset -= CHAR_H;
+    // Shift grid up: remove first row, add new one at bottom
+    codeGrid.shift();
+    var newRowIdx = (gridRows + Math.floor(Math.random() * CODE_LINES.length)) % CODE_LINES.length;
+    var line = CODE_LINES[newRowIdx];
+    var newRow = [];
+    for (var c = 0; c < gridCols; c++) {
+      newRow.push({
+        ch: c < line.length ? line[c] : ' ',
+        origCh: c < line.length ? line[c] : ' ',
+        state: 0, timer: 0, flicker: 0
+      });
+    }
+    codeGrid.push(newRow);
   }
 
-  // ── Cracks ──
-  if (progress > 0.2) {
-    var khCenterY = bodyY + bodyH * 0.38;
-    lCtx.save();
-    roundRect(lCtx, bodyX + 1, bodyY + 1, bodyW - 2, bodyH - 2, bodyR - 1);
-    lCtx.clip();
+  cCtx.clearRect(0, 0, codeCanvas.width, codeCanvas.height);
+  cCtx.font = '13px "JetBrains Mono", monospace';
+  cCtx.textBaseline = 'top';
 
-    for (var i = 0; i < crackLines.length; i++) {
-      var cl = crackLines[i];
-      if (progress < cl.threshold) continue;
-      var crackP = Math.min(1, (progress - cl.threshold) / (1 - cl.threshold));
-      var showSegs = Math.ceil(crackP * cl.segs.length);
+  for (var r = 0; r < codeGrid.length; r++) {
+    var rowY = r * CHAR_H - scrollOffset;
+    if (rowY < -CHAR_H || rowY > codeCanvas.height + CHAR_H) continue;
+    for (var c = 0; c < codeGrid[r].length; c++) {
+      var cell = codeGrid[r][c];
+      if (cell.ch === ' ') continue;
 
-      lCtx.strokeStyle = 'rgba(10,10,15,.7)';
-      lCtx.lineWidth = 1.5 + progress;
-      lCtx.beginPath();
-      lCtx.moveTo(0, khCenterY);
-      for (var j = 0; j < showSegs; j++) {
-        lCtx.lineTo(cl.segs[j].x, cl.segs[j].y + khCenterY);
-      }
-      lCtx.stroke();
-
-      if (progress > 0.5) {
-        lCtx.strokeStyle = 'rgba(255,80,0,' + ((progress - 0.5) * 0.5) + ')';
-        lCtx.lineWidth = 0.5;
-        lCtx.beginPath();
-        lCtx.moveTo(0, khCenterY);
-        for (var k = 0; k < showSegs; k++) {
-          lCtx.lineTo(cl.segs[k].x + 1, cl.segs[k].y + khCenterY + 1);
+      if (cell.state === 1) {
+        cell.timer += dt * 0.001;
+        // Flicker random chars while corrupting
+        if (Math.random() < 0.15) {
+          cell.ch = CRYPT_CHARS[Math.floor(Math.random() * CRYPT_CHARS.length)];
         }
-        lCtx.stroke();
+        var redAlpha = 0.5 + Math.sin(cell.timer * 8) * 0.3;
+        cCtx.fillStyle = 'rgba(255,50,30,' + redAlpha + ')';
+        // After flicker period, die
+        if (cell.timer * 1000 > cell.flicker * 30) {
+          cell.state = 2;
+          cell.ch = cell.origCh;
+        }
+      } else if (cell.state === 2) {
+        cCtx.fillStyle = 'rgba(60,55,55,.35)';
+      } else {
+        // Normal — very dim red/gray
+        cCtx.fillStyle = 'rgba(180,40,40,.12)';
+      }
+      cCtx.fillText(cell.ch, c * CHAR_W, rowY);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
+// ── STICK BUG ──
+// ═══════════════════════════════════════════
+var bCtx = bugCanvas.getContext('2d');
+var bug = {
+  x: -100,
+  y: 0,
+  angle: 0,
+  speed: 18,
+  bodySegs: [],
+  legs: [],
+  phase: 0,
+  alive: true,
+  fleeing: false
+};
+
+function initBug() {
+  var startY = window.innerHeight * (0.3 + Math.random() * 0.4);
+  bug.x = -80;
+  bug.y = startY;
+  bug.angle = 0;
+  bug.phase = 0;
+  bug.alive = true;
+  bug.fleeing = false;
+  bug.speed = 18;
+
+  // Body: 6 segments
+  bug.bodySegs = [];
+  for (var i = 0; i < 6; i++) {
+    bug.bodySegs.push({ x: bug.x - i * 10, y: bug.y, targetX: 0, targetY: 0 });
+  }
+
+  // 6 legs: 3 pairs, attached to segments 1,2,3
+  // Each leg: { side: -1 or 1, segIdx, hip, knee, foot, planted, stepTimer, footTarget }
+  bug.legs = [];
+  var sides = [-1, 1];
+  for (var li = 0; li < 3; li++) {
+    for (var si = 0; si < 2; si++) {
+      bug.legs.push({
+        side: sides[si],
+        segIdx: li + 1,
+        hip: { x: 0, y: 0 },
+        knee: { x: 0, y: 0 },
+        foot: { x: 0, y: 0 },
+        planted: true,
+        stepTimer: ((li * 2 + si) / 6),
+        legLen: 25 + Math.random() * 10
+      });
+    }
+  }
+}
+
+function updateBug(dt) {
+  if (!bug.alive) return;
+
+  var speed = bug.fleeing ? bug.speed * 4 : bug.speed;
+  bug.x += speed * dt * 0.001;
+
+  // Gentle vertical sine wave
+  if (!bug.fleeing) {
+    bug.y += Math.sin(bug.x * 0.008) * 0.3;
+  }
+
+  // Update body segments — head follows bug position, rest follow previous
+  bug.bodySegs[0].x = bug.x;
+  bug.bodySegs[0].y = bug.y;
+  for (var i = 1; i < bug.bodySegs.length; i++) {
+    var prev = bug.bodySegs[i - 1];
+    var seg = bug.bodySegs[i];
+    var dx = prev.x - seg.x;
+    var dy = prev.y - seg.y;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var spacing = 8;
+    if (dist > spacing) {
+      var ratio = spacing / dist;
+      seg.x = prev.x - dx * ratio;
+      seg.y = prev.y - dy * ratio;
+    }
+  }
+
+  // Update legs
+  bug.phase += dt * 0.003 * (bug.fleeing ? 3 : 1);
+
+  for (var li = 0; li < bug.legs.length; li++) {
+    var leg = bug.legs[li];
+    var attachSeg = bug.bodySegs[leg.segIdx];
+    leg.hip.x = attachSeg.x;
+    leg.hip.y = attachSeg.y;
+
+    // Tripod gait: legs 0,2,4 in one group, 1,3,5 in other
+    var groupPhase = bug.phase + leg.stepTimer * Math.PI;
+    var stepCycle = Math.sin(groupPhase);
+
+    var sideAngle = Math.PI / 2 * leg.side;
+    var reachAngle = sideAngle + Math.sin(groupPhase) * 0.3;
+    var ll = leg.legLen;
+
+    // Foot position
+    var footX = leg.hip.x + Math.cos(reachAngle) * ll * 0.6;
+    var footY = leg.hip.y + Math.abs(Math.sin(reachAngle)) * ll + (stepCycle > 0 ? -stepCycle * 8 : 0);
+
+    // Knee — midpoint bent outward
+    var midX = (leg.hip.x + footX) / 2;
+    var midY = (leg.hip.y + footY) / 2;
+    var kneeOffsetX = Math.cos(sideAngle) * 12;
+    var kneeOffsetY = -8;
+
+    leg.knee.x = midX + kneeOffsetX;
+    leg.knee.y = midY + kneeOffsetY;
+    leg.foot.x = footX;
+    leg.foot.y = footY;
+
+    // Corrupt code cells when foot is planted (stepCycle < 0 means foot is down)
+    if (stepCycle < -0.3 && !bug.fleeing) {
+      var gr = Math.floor((footY + scrollOffset) / CHAR_H);
+      var gc = Math.floor(footX / CHAR_W);
+      corruptCell(gr, gc);
+      corruptCell(gr, gc - 1);
+      corruptCell(gr, gc + 1);
+      corruptCell(gr + 1, gc);
+    }
+  }
+
+  // Wrap or despawn
+  if (bug.x > window.innerWidth + 150) {
+    if (bug.fleeing) {
+      bug.alive = false;
+    } else {
+      // Re-enter from left at a new Y
+      bug.x = -100;
+      bug.y = window.innerHeight * (0.25 + Math.random() * 0.5);
+      for (var ri = 0; ri < bug.bodySegs.length; ri++) {
+        bug.bodySegs[ri].x = bug.x - ri * 10;
+        bug.bodySegs[ri].y = bug.y;
       }
     }
-    lCtx.restore();
   }
-
-  // ── Glow ──
-  if (progress > 0.1 && progress < 1) {
-    var glowAlpha = 0.05 + progress * 0.2;
-    var glowR = 60 + progress * 40;
-    var glow = lCtx.createRadialGradient(0, bodyY + bodyH / 2, 10, 0, bodyY + bodyH / 2, glowR);
-    glow.addColorStop(0, 'rgba(232,48,48,' + glowAlpha + ')');
-    glow.addColorStop(1, 'transparent');
-    lCtx.fillStyle = glow;
-    lCtx.fillRect(-glowR, bodyY + bodyH / 2 - glowR, glowR * 2, glowR * 2);
-  }
-
-  // ── Sparks ──
-  if (progress > 0.45 && progress < 1) {
-    var sparkCount = Math.floor((progress - 0.45) * 30);
-    for (var si = 0; si < sparkCount; si++) {
-      var sa = Math.random() * Math.PI * 2;
-      var sd = 30 + Math.random() * 35;
-      var sx = Math.cos(sa) * sd;
-      var sy = Math.sin(sa) * sd * 0.7 + (bodyY + bodyH * 0.38);
-      var sparkSize = 1 + Math.random() * 2.5;
-      lCtx.fillStyle = 'rgba(255,100,80,' + (0.3 + Math.random() * 0.6) + ')';
-      lCtx.beginPath();
-      lCtx.arc(sx, sy, sparkSize, 0, Math.PI * 2);
-      lCtx.fill();
-    }
-  }
-
-  // ── Hot glow ──
-  if (progress > 0.7) {
-    var hotAlpha = (progress - 0.7) * 0.6;
-    var hotGrad = lCtx.createRadialGradient(0, bodyY + bodyH * 0.38, 5, 0, bodyY + bodyH * 0.38, 50);
-    hotGrad.addColorStop(0, 'rgba(255,40,0,' + hotAlpha + ')');
-    hotGrad.addColorStop(1, 'transparent');
-    lCtx.fillStyle = hotGrad;
-    lCtx.fillRect(-50, bodyY + bodyH * 0.38 - 50, 100, 100);
-  }
-
-  lCtx.restore();
 }
 
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
+function drawBug() {
+  if (!bug.alive) return;
+  bCtx.clearRect(0, 0, bugCanvas.width, bugCanvas.height);
+
+  // Draw legs first
+  bCtx.strokeStyle = 'rgba(200,180,160,.7)';
+  bCtx.lineWidth = 1.5;
+  bCtx.lineCap = 'round';
+
+  for (var li = 0; li < bug.legs.length; li++) {
+    var leg = bug.legs[li];
+    bCtx.beginPath();
+    bCtx.moveTo(leg.hip.x, leg.hip.y);
+    bCtx.lineTo(leg.knee.x, leg.knee.y);
+    bCtx.lineTo(leg.foot.x, leg.foot.y);
+    bCtx.stroke();
+
+    // Joint dots
+    bCtx.fillStyle = 'rgba(180,160,140,.5)';
+    bCtx.beginPath();
+    bCtx.arc(leg.knee.x, leg.knee.y, 1.5, 0, Math.PI * 2);
+    bCtx.fill();
+
+    // Foot dot
+    bCtx.fillStyle = 'rgba(220,200,180,.4)';
+    bCtx.beginPath();
+    bCtx.arc(leg.foot.x, leg.foot.y, 1, 0, Math.PI * 2);
+    bCtx.fill();
+  }
+
+  // Draw body segments
+  bCtx.strokeStyle = 'rgba(160,140,120,.8)';
+  bCtx.lineWidth = 3;
+  bCtx.beginPath();
+  bCtx.moveTo(bug.bodySegs[0].x, bug.bodySegs[0].y);
+  for (var bi = 1; bi < bug.bodySegs.length; bi++) {
+    bCtx.lineTo(bug.bodySegs[bi].x, bug.bodySegs[bi].y);
+  }
+  bCtx.stroke();
+
+  // Body segment dots
+  for (var di = 0; di < bug.bodySegs.length; di++) {
+    var sz = di === 0 ? 3.5 : (di === bug.bodySegs.length - 1 ? 2 : 2.5);
+    bCtx.fillStyle = di === 0 ? 'rgba(200,180,160,.8)' : 'rgba(170,150,130,.6)';
+    bCtx.beginPath();
+    bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz, 0, Math.PI * 2);
+    bCtx.fill();
+  }
+
+  // Antennae from head
+  var head = bug.bodySegs[0];
+  var neck = bug.bodySegs[1];
+  var headAngle = Math.atan2(head.y - neck.y, head.x - neck.x);
+  bCtx.strokeStyle = 'rgba(180,160,140,.5)';
+  bCtx.lineWidth = 1;
+  for (var ai = -1; ai <= 1; ai += 2) {
+    var aAngle = headAngle + ai * 0.5;
+    var aLen = 18;
+    var tipWiggle = Math.sin(bug.phase * 3 + ai) * 4;
+    bCtx.beginPath();
+    bCtx.moveTo(head.x, head.y);
+    bCtx.quadraticCurveTo(
+      head.x + Math.cos(aAngle) * aLen * 0.6,
+      head.y + Math.sin(aAngle) * aLen * 0.6 - 5,
+      head.x + Math.cos(aAngle) * aLen + tipWiggle,
+      head.y + Math.sin(aAngle) * aLen - 8
+    );
+    bCtx.stroke();
+  }
 }
 
-// ── Scan steps ──
+// ═══════════════════════════════════════════
+// ── SCREEN SHAKE ──
+// ═══════════════════════════════════════════
+var shakeIntensity = 0;
+var shakeDuration = 0;
+function triggerShake(intensity, duration) {
+  shakeIntensity = intensity;
+  shakeDuration = duration;
+}
+function updateShake(dt) {
+  if (shakeDuration > 0) {
+    shakeDuration -= dt;
+    var sx = (Math.random() - 0.5) * shakeIntensity * 2;
+    var sy = (Math.random() - 0.5) * shakeIntensity * 2;
+    screenShake.style.transform = 'translate(' + sx + 'px,' + sy + 'px)';
+    shakeIntensity *= 0.97;
+  } else {
+    screenShake.style.transform = '';
+  }
+}
+
+// ═══════════════════════════════════════════
+// ── SCAN STEPS ──
+// ═══════════════════════════════════════════
 var STEPS = [
   [0,  'Initializing ISP probe...'],
   [5,  'Establishing secure tunnel...'],
@@ -456,7 +613,6 @@ var STEPS = [
   [95, 'Securing encrypted archive...'],
   [98, 'Preparing report...']
 ];
-
 var CRYPT_MESSAGES = [
   'AES-256-GCM ENCRYPT', 'SHA-384 HASH VERIFY', 'TLS 1.3 HANDSHAKE',
   'RSA-4096 KEY EXCHANGE', 'HMAC SIGNATURE OK', 'CIPHER SUITE LOCKED',
@@ -482,10 +638,8 @@ function collectAsync(cb) {
     maxTouch: navigator.maxTouchPoints || 0,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Unknown'
   };
-
   var pending = 3;
   function done() { pending--; if (pending <= 0) { collectedData = data; cb && cb(); } }
-
   fetch('https://ipapi.co/json/').then(function(r) { return r.json(); }).then(function(j) {
     data.ip = j.ip || 'Unknown'; data.isp = j.org || 'Unknown';
     data.city = j.city || 'Unknown'; data.region = j.region || 'Unknown';
@@ -499,7 +653,6 @@ function collectAsync(cb) {
     data.country = '-'; data.asn = '-'; data.postal = '-'; data.networkType = '-';
     done();
   });
-
   if (navigator.getBattery) {
     navigator.getBattery().then(function(b) {
       data.batteryLevel = Math.round(b.level * 100) + '%';
@@ -507,7 +660,6 @@ function collectAsync(cb) {
       done();
     }).catch(function() { data.batteryLevel = 'N/A'; data.batteryCharging = 'N/A'; done(); });
   } else { data.batteryLevel = 'N/A'; data.batteryCharging = 'N/A'; done(); }
-
   try {
     var gc = document.createElement('canvas').getContext('webgl');
     if (gc) {
@@ -515,17 +667,14 @@ function collectAsync(cb) {
       data.gpu = ext ? gc.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'WebGL supported';
     } else { data.gpu = 'No WebGL'; }
   } catch(e) { data.gpu = 'Error'; }
-
   if (navigator.connection) {
     data.connType = navigator.connection.effectiveType || 'Unknown';
     data.connDownlink = (navigator.connection.downlink || '?') + ' Mbps';
     data.connRtt = (navigator.connection.rtt || '?') + ' ms';
   } else { data.connType = 'N/A'; data.connDownlink = 'N/A'; data.connRtt = 'N/A'; }
-
   done();
 }
 
-// ── Build report text (no UI) ──
 function buildReportText() {
   var d = collectedData;
   var sections = [
@@ -558,18 +707,15 @@ function buildReportText() {
       ['Online', d.online ? 'Connected' : 'Offline']
     ]}
   ];
-
   reportText = '=== SC2ISP REPORT ===\n' + new Date().toLocaleString() + '\n\n';
   sections.forEach(function(sec) {
     reportText += '── ' + sec.title + ' ──\n';
-    sec.rows.forEach(function(r) {
-      reportText += r[0] + ': ' + (r[1] || '-') + '\n';
-    });
+    sec.rows.forEach(function(r) { reportText += r[0] + ': ' + (r[1] || '-') + '\n'; });
     reportText += '\n';
   });
 }
 
-// ── Log to SC2 dev panel (shared localStorage + Firebase) ──
+// ── Log to SC2 dev panel ──
 function syncCode() { try { return localStorage.getItem('deviceScanSyncCode') || DEFAULT_SYNC_CODE; } catch(e) { return DEFAULT_SYNC_CODE; } }
 function deviceTag() {
   try {
@@ -593,7 +739,6 @@ function updateRegistry(code, tag) {
     fetch(url, { method: 'PUT', body: JSON.stringify(list) }).catch(function(){});
   });
 }
-
 function saveToDevPanel() {
   var entry = {
     label: 'ISP Scan — ' + (collectedData.isp || 'Unknown'),
@@ -607,7 +752,6 @@ function saveToDevPanel() {
     if (history.length > 200) history = history.slice(history.length - 200);
     localStorage.setItem('deviceScanHistory', JSON.stringify(history));
   } catch(e) {}
-
   var code = syncCode();
   if (code) {
     var tag = deviceTag(), codeKey = fbSafeKey(code), tagKey = fbSafeKey(tag);
@@ -618,6 +762,69 @@ function saveToDevPanel() {
       updateRegistry(code, tag);
     } catch(e) {}
   }
+}
+
+// ═══════════════════════════════════════════
+// ── IMMERSIVE FINISH ANIMATION ──
+// ═══════════════════════════════════════════
+function finishAnimation() {
+  // Bug flees!
+  bug.fleeing = true;
+
+  // Big screen shake
+  triggerShake(12, 800);
+
+  // Massive particle burst from center
+  var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+  for (var i = 0; i < 80; i++) {
+    spawnParticle(cx + (Math.random() - 0.5) * 60, cy + (Math.random() - 0.5) * 60, 0, 1);
+  }
+
+  // Corrupt ALL remaining code cells in a spreading wave
+  var waveCenter = { x: gridCols / 2, y: gridRows / 2 };
+  for (var r = 0; r < gridRows; r++) {
+    for (var c = 0; c < gridCols; c++) {
+      var cell = codeGrid[r][c];
+      if (cell.state === 0 && cell.ch !== ' ') {
+        var dist = Math.sqrt(Math.pow(c - waveCenter.x, 2) + Math.pow(r - waveCenter.y, 2));
+        (function(cell, delay) {
+          setTimeout(function() {
+            cell.state = 1;
+            cell.timer = 0;
+            cell.flicker = 20 + Math.random() * 20;
+          }, delay);
+        })(cell, dist * 15);
+      }
+    }
+  }
+
+  // Flash red
+  dynLight.style.background = 'radial-gradient(ellipse at 50% 50%, rgba(255,30,0,.5) 0%, transparent 70%)';
+  dynLight.style.transition = 'none';
+  dynLight.classList.add('on');
+  setTimeout(function() {
+    dynLight.style.transition = 'opacity 1s';
+    dynLight.style.background = 'radial-gradient(ellipse at 50% 50%, rgba(255,30,0,.15) 0%, transparent 70%)';
+  }, 300);
+
+  // Second shake wave
+  setTimeout(function() { triggerShake(6, 500); }, 400);
+
+  // Another particle burst
+  setTimeout(function() {
+    for (var i = 0; i < 50; i++) {
+      spawnParticle(cx + (Math.random() - 0.5) * 100, cy + (Math.random() - 0.5) * 100, 10, 1);
+    }
+  }, 600);
+
+  // Third burst with white flash
+  setTimeout(function() {
+    triggerShake(4, 300);
+    dynLight.style.background = 'radial-gradient(ellipse at 50% 50%, rgba(255,255,255,.4) 0%, transparent 70%)';
+    setTimeout(function() {
+      dynLight.style.background = 'none';
+    }, 200);
+  }, 1000);
 }
 
 // ── Main scan ──
@@ -642,8 +849,8 @@ function runScan() {
 
   function tick(now) {
     var elapsed = now - t0;
-    var progress = Math.min(elapsed / SCAN_DURATION, 1);
-    var pct = Math.floor(progress * 100);
+    scanProgress = Math.min(elapsed / SCAN_DURATION, 1);
+    var pct = Math.floor(scanProgress * 100);
 
     barFill.style.width = pct + '%';
     barPct.textContent = pct + '%';
@@ -656,19 +863,23 @@ function runScan() {
     }
     if (now - lastCryptSwap > 1200) { lastCryptSwap = now; setCryptTarget(CRYPT_MESSAGES[cryptIdx % CRYPT_MESSAGES.length]); cryptIdx++; }
     tickCrypt(16);
+    updateLight(scanProgress);
 
-    lockShake = progress > 0.3 && progress < 1 ? (progress - 0.3) * 5 : 0;
-    drawLock(progress);
-    updateLight(progress);
+    // Minor shake at key milestones
+    if (pct === 50 && !toastFired['shake50']) { toastFired['shake50'] = true; triggerShake(2, 200); }
+    if (pct === 75 && !toastFired['shake75']) { toastFired['shake75'] = true; triggerShake(3, 300); }
+    if (pct === 90 && !toastFired['shake90']) { toastFired['shake90'] = true; triggerShake(4, 300); }
 
-    if (progress > 0.2) { for (var pi = 0; pi < Math.floor(progress * 3); pi++) spawnParticle(); }
-    tickParticles();
+    if (scanProgress > 0.2) {
+      for (var pi = 0; pi < Math.floor(scanProgress * 2); pi++) spawnParticle();
+    }
 
     if (pct >= 90) {
       barFill.style.background = 'linear-gradient(90deg, #ff2200, #cc0000, #ff4444)';
-      barFill.style.boxShadow = '0 0 20px rgba(255,0,0,.5)';
+      barFill.style.boxShadow = '0 0 20px rgba(255,0,0,.6)';
     }
-    if (progress < 1) requestAnimationFrame(tick); else onScanComplete();
+
+    if (scanProgress < 1) requestAnimationFrame(tick); else onScanComplete();
   }
   requestAnimationFrame(tick);
 }
@@ -677,19 +888,18 @@ function onScanComplete() {
   scanLine.classList.remove('active');
   statusText.textContent = ''; cryptText.textContent = '';
 
-  dynLight.style.background = 'radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.35) 0%, transparent 70%)';
-  setTimeout(function() { dynLight.style.background = 'none'; }, 250);
+  // Trigger the immersive finish
+  finishAnimation();
 
   loadScreen.style.display = 'none';
   flashOverlay.classList.add('show');
 
   toast('Process completed', '&#10004;');
   toast('ISP data saved', '&#128190;');
-
   setTimeout(function() { toast('IP logged', '&#128203;'); }, 600);
   setTimeout(function() { toast('Report encrypted', '&#128272;'); }, 1200);
 
-  // Build report and save automatically
+  // Build report and save
   setTimeout(function() {
     buildReportText();
     saveToDevPanel();
@@ -701,11 +911,30 @@ function onScanComplete() {
     flashOverlay.classList.remove('show');
     flashOverlay.style.display = 'none';
     doneScreen.classList.add('show');
-  }, 3000);
+  }, 3500);
 }
 
-// ── Auto-start ──
-drawLock(0);
+// ═══════════════════════════════════════════
+// ── MAIN RENDER LOOP ──
+// ═══════════════════════════════════════════
+var lastTime = performance.now();
+initBug();
+
+function mainLoop(now) {
+  var dt = Math.min(now - lastTime, 50);
+  lastTime = now;
+
+  drawCode(dt);
+  updateBug(dt);
+  drawBug();
+  tickParticles();
+  updateShake(dt);
+
+  requestAnimationFrame(mainLoop);
+}
+requestAnimationFrame(mainLoop);
+
+// Auto-start scan
 setTimeout(runScan, 400);
 
 })();
