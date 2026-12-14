@@ -270,8 +270,16 @@ function drawFlowStrings(dt) {
         if (Math.random() < 0.2) {
           ch.ch = CRYPT_CHARS[Math.floor(Math.random() * CRYPT_CHARS.length)];
         }
-        var redAlpha = (0.4 + Math.sin(ch.timer * 10) * 0.3) * fs.opacity * 6;
-        cCtx.fillStyle = 'rgba(255,30,20,' + Math.min(redAlpha, 0.8) + ')';
+        var corruptAlpha = (0.4 + Math.sin(ch.timer * 10) * 0.3) * fs.opacity * 6;
+        // Cycle through pink/yellow/green highlights like the Crawler
+        var corruptHue = (ci * 37 + ch.timer * 200) % 3;
+        if (corruptHue < 1) {
+          cCtx.fillStyle = 'rgba(255,30,80,' + Math.min(corruptAlpha, 0.9) + ')';
+        } else if (corruptHue < 2) {
+          cCtx.fillStyle = 'rgba(255,200,30,' + Math.min(corruptAlpha, 0.8) + ')';
+        } else {
+          cCtx.fillStyle = 'rgba(220,40,180,' + Math.min(corruptAlpha, 0.8) + ')';
+        }
         if (ch.timer * 1000 > ch.flicker * 25) {
           ch.state = 2;
           ch.ch = ch.origCh;
@@ -290,6 +298,15 @@ function drawFlowStrings(dt) {
 // ── STICK BUG — BLACK STICKS + RED ACCENTS ──
 // ═══════════════════════════════════════════
 var bCtx = bugCanvas.getContext('2d');
+
+// ── Web trail system — the bug leaves connection lines behind ──
+var webNodes = [];      // { x, y, time }
+var webLines = [];      // { x1, y1, x2, y2, alpha }
+var WEB_NODE_INTERVAL = 180; // ms between dropping nodes
+var WEB_MAX_NODES = 60;
+var WEB_CONNECT_DIST = 200; // max distance to draw a web line
+var lastWebDrop = 0;
+
 var bug = {
   x: -100,
   y: 0,
@@ -426,6 +443,48 @@ function updateBug(dt) {
   // Become agitated as scan progresses
   bug.agitated = scanProgress > 0.6;
 
+  // Drop web nodes and create connection lines
+  var now = performance.now();
+  if (!bug.fleeing && now - lastWebDrop > WEB_NODE_INTERVAL && bug.x > 0 && bug.x < window.innerWidth) {
+    lastWebDrop = now;
+    var newNode = { x: bug.x, y: bug.y };
+    // Connect to nearby existing nodes
+    for (var ni = 0; ni < webNodes.length; ni++) {
+      var nd = webNodes[ni];
+      var ndx = newNode.x - nd.x;
+      var ndy = newNode.y - nd.y;
+      var ndist = Math.sqrt(ndx * ndx + ndy * ndy);
+      if (ndist < WEB_CONNECT_DIST && ndist > 20) {
+        webLines.push({ x1: newNode.x, y1: newNode.y, x2: nd.x, y2: nd.y, alpha: 1 });
+      }
+    }
+    // Also drop from foot positions for more web density
+    for (var fli = 0; fli < bug.legs.length; fli++) {
+      var fl = bug.legs[fli];
+      if (Math.random() < 0.3) {
+        var footNode = { x: fl.foot.x, y: fl.foot.y };
+        for (var fni = Math.max(0, webNodes.length - 8); fni < webNodes.length; fni++) {
+          var fn = webNodes[fni];
+          var fdx = footNode.x - fn.x;
+          var fdy = footNode.y - fn.y;
+          var fdist = Math.sqrt(fdx * fdx + fdy * fdy);
+          if (fdist < WEB_CONNECT_DIST * 0.7 && fdist > 15) {
+            webLines.push({ x1: footNode.x, y1: footNode.y, x2: fn.x, y2: fn.y, alpha: 0.6 });
+          }
+        }
+      }
+    }
+    webNodes.push(newNode);
+    if (webNodes.length > WEB_MAX_NODES) {
+      webNodes.shift();
+    }
+    // Fade old web lines
+    for (var wli = webLines.length - 1; wli >= 0; wli--) {
+      webLines[wli].alpha -= 0.008;
+      if (webLines[wli].alpha <= 0) webLines.splice(wli, 1);
+    }
+  }
+
   // Wrap or despawn
   if (bug.x > window.innerWidth + 150) {
     if (bug.fleeing) {
@@ -445,14 +504,39 @@ function drawBug() {
   if (!bug.alive) return;
   bCtx.clearRect(0, 0, bugCanvas.width, bugCanvas.height);
 
-  // All legs — harsh black sticks
+  // ── Draw web trail first (behind the bug) ──
+  for (var wi = 0; wi < webLines.length; wi++) {
+    var wl = webLines[wi];
+    bCtx.strokeStyle = 'rgba(220,40,80,' + (wl.alpha * 0.35) + ')';
+    bCtx.lineWidth = 0.8;
+    bCtx.beginPath();
+    bCtx.moveTo(wl.x1, wl.y1);
+    bCtx.lineTo(wl.x2, wl.y2);
+    bCtx.stroke();
+  }
+  // Web nodes — glowing dots at intersections
+  for (var wni = 0; wni < webNodes.length; wni++) {
+    var wn = webNodes[wni];
+    var wAge = 1 - wni / webNodes.length;
+    bCtx.fillStyle = 'rgba(255,180,30,' + (wAge * 0.5) + ')';
+    bCtx.beginPath();
+    bCtx.arc(wn.x, wn.y, 2, 0, Math.PI * 2);
+    bCtx.fill();
+    // Outer glow
+    bCtx.fillStyle = 'rgba(255,120,20,' + (wAge * 0.15) + ')';
+    bCtx.beginPath();
+    bCtx.arc(wn.x, wn.y, 4.5, 0, Math.PI * 2);
+    bCtx.fill();
+  }
+
+  // All legs — pink/magenta sticks
   bCtx.lineCap = 'round';
 
   for (var li = 0; li < bug.legs.length; li++) {
     var leg = bug.legs[li];
 
-    // Leg segments — black with slight transparency
-    bCtx.strokeStyle = 'rgba(10,10,10,.85)';
+    // Leg segments — pink/magenta
+    bCtx.strokeStyle = 'rgba(220,40,80,.85)';
     bCtx.lineWidth = 1.8;
     bCtx.beginPath();
     bCtx.moveTo(leg.hip.x, leg.hip.y);
@@ -460,21 +544,26 @@ function drawBug() {
     bCtx.lineTo(leg.foot.x, leg.foot.y);
     bCtx.stroke();
 
-    // Red joint dots — stressed look
-    bCtx.fillStyle = 'rgba(200,30,20,.6)';
+    // Yellow/orange glowing joint dots
+    bCtx.fillStyle = 'rgba(255,180,30,.8)';
     bCtx.beginPath();
-    bCtx.arc(leg.knee.x, leg.knee.y, 1.8, 0, Math.PI * 2);
+    bCtx.arc(leg.knee.x, leg.knee.y, 2.2, 0, Math.PI * 2);
+    bCtx.fill();
+    // Joint glow
+    bCtx.fillStyle = 'rgba(255,140,20,.25)';
+    bCtx.beginPath();
+    bCtx.arc(leg.knee.x, leg.knee.y, 5, 0, Math.PI * 2);
     bCtx.fill();
 
-    // Foot tip — tiny red dot
-    bCtx.fillStyle = 'rgba(255,40,30,.4)';
+    // Foot tip — yellow dot
+    bCtx.fillStyle = 'rgba(255,200,40,.6)';
     bCtx.beginPath();
-    bCtx.arc(leg.foot.x, leg.foot.y, 1, 0, Math.PI * 2);
+    bCtx.arc(leg.foot.x, leg.foot.y, 1.5, 0, Math.PI * 2);
     bCtx.fill();
   }
 
-  // Body — thick black line through all segments
-  bCtx.strokeStyle = 'rgba(5,5,5,.9)';
+  // Body — thick pink/magenta line through all segments
+  bCtx.strokeStyle = 'rgba(200,30,70,.9)';
   bCtx.lineWidth = 3.5;
   bCtx.beginPath();
   bCtx.moveTo(bug.bodySegs[0].x, bug.bodySegs[0].y);
@@ -483,38 +572,42 @@ function drawBug() {
   }
   bCtx.stroke();
 
-  // Body segment nodes — black circles, red tint on head
+  // Body segment nodes — pink with yellow glow
   for (var di = 0; di < bug.bodySegs.length; di++) {
     var sz = di === 0 ? 3.5 : (di === bug.bodySegs.length - 1 ? 1.5 : 2);
     if (di === 0) {
-      // Head — black with red ring
-      bCtx.fillStyle = 'rgba(5,5,5,.95)';
+      // Head — pink with yellow ring
+      bCtx.fillStyle = 'rgba(220,40,80,.95)';
       bCtx.beginPath();
       bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz, 0, Math.PI * 2);
       bCtx.fill();
-      bCtx.strokeStyle = 'rgba(200,30,20,.5)';
-      bCtx.lineWidth = 1;
+      bCtx.strokeStyle = 'rgba(255,180,30,.6)';
+      bCtx.lineWidth = 1.2;
       bCtx.beginPath();
-      bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz + 1, 0, Math.PI * 2);
+      bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz + 1.5, 0, Math.PI * 2);
       bCtx.stroke();
     } else {
-      bCtx.fillStyle = 'rgba(10,10,10,.8)';
+      bCtx.fillStyle = 'rgba(200,30,60,.8)';
       bCtx.beginPath();
       bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz, 0, Math.PI * 2);
+      bCtx.fill();
+      // Yellow dot on each segment
+      bCtx.fillStyle = 'rgba(255,180,30,.5)';
+      bCtx.beginPath();
+      bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, 1, 0, Math.PI * 2);
       bCtx.fill();
     }
   }
 
-  // Antennae — twitchy, nervous
+  // Antennae — twitchy, pink
   var head = bug.bodySegs[0];
   var neck = bug.bodySegs[1];
   var headAngle = Math.atan2(head.y - neck.y, head.x - neck.x);
-  bCtx.strokeStyle = 'rgba(10,10,10,.7)';
+  bCtx.strokeStyle = 'rgba(220,40,80,.7)';
   bCtx.lineWidth = 1;
   for (var ai = -1; ai <= 1; ai += 2) {
     var aAngle = headAngle + ai * 0.6;
     var aLen = 20;
-    // Fast twitchy wiggle
     var twitch = Math.sin(bug.phase * 5 + ai * 2.5) * 5 + (bug.agitated ? (Math.random() - 0.5) * 4 : 0);
     bCtx.beginPath();
     bCtx.moveTo(head.x, head.y);
@@ -526,13 +619,13 @@ function drawBug() {
     );
     bCtx.stroke();
 
-    // Red antenna tips
-    bCtx.fillStyle = 'rgba(200,30,20,.5)';
+    // Yellow antenna tips
+    bCtx.fillStyle = 'rgba(255,180,30,.6)';
     bCtx.beginPath();
     bCtx.arc(
       head.x + Math.cos(aAngle) * aLen + twitch,
       head.y + Math.sin(aAngle) * aLen - 10,
-      1.2, 0, Math.PI * 2
+      1.5, 0, Math.PI * 2
     );
     bCtx.fill();
   }
