@@ -44,6 +44,16 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-fam
 .toast .icon{font-size:12px;color:var(--red3)}
 @keyframes toastIn{to{opacity:1;transform:translateX(0)}}
 @keyframes toastOut{to{opacity:0;transform:translateX(30px)}}
+#logoCanvas{filter:drop-shadow(0 0 8px rgba(232,48,48,.3))}
+@keyframes logoPulse{0%,100%{filter:drop-shadow(0 0 8px rgba(232,48,48,.3))}50%{filter:drop-shadow(0 0 22px rgba(255,60,60,.7))}}
+#logoCanvas.pulse{animation:logoPulse 2s ease-in-out infinite}
+#dataFeed{position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:12;width:170px;font-family:'JetBrains Mono',monospace;font-size:10px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.df-row{opacity:0;transform:translateX(-10px);transition:opacity .4s,transform .4s}
+.df-row.vis{opacity:1;transform:translateX(0)}
+.df-label{color:rgba(232,48,48,.5);font-size:9px;letter-spacing:1px;text-transform:uppercase}
+.df-val{color:var(--red3);font-size:11px;white-space:nowrap;overflow:hidden}
+#termOut{position:fixed;bottom:12px;left:12px;right:12px;z-index:11;height:72px;overflow:hidden;font-family:'JetBrains Mono',monospace;font-size:9px;color:rgba(232,48,48,.45);line-height:1.5;pointer-events:none;mask-image:linear-gradient(to bottom,transparent,#000 20%,#000 80%,transparent);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 20%,#000 80%,transparent)}
+#netCanvas{position:fixed;inset:0;z-index:2;pointer-events:none}
 </style>
 </head>
 <body>
@@ -74,6 +84,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-fam
   </div>
 
   <div id="toastWrap"></div>
+  <canvas id="netCanvas"></canvas>
+  <div id="dataFeed"></div>
+  <div id="termOut"></div>
 </div>
 
 <script>
@@ -114,6 +127,215 @@ function playDeepBeep() {
     osc.start(ac.currentTime);
     osc.stop(ac.currentTime + 1.2);
   } catch(e) {}
+}
+
+// ═══════════════════════════════════════════
+// ── NETWORK TRACE VISUALIZATION ──
+// ═══════════════════════════════════════════
+var netCanvas = document.getElementById('netCanvas');
+var nCtx = netCanvas.getContext('2d');
+var netNodes = [];
+var netPackets = [];
+
+function resizeNet() {
+  netCanvas.width = window.innerWidth;
+  netCanvas.height = window.innerHeight;
+  buildNetNodes();
+}
+function buildNetNodes() {
+  netNodes = [];
+  var w = netCanvas.width, h = netCanvas.height;
+  var count = 12 + Math.floor(Math.random() * 6);
+  for (var i = 0; i < count; i++) {
+    netNodes.push({
+      x: 40 + Math.random() * (w - 80),
+      y: 40 + Math.random() * (h - 80),
+      r: 2 + Math.random() * 2,
+      pulse: Math.random() * Math.PI * 2
+    });
+  }
+}
+resizeNet();
+window.addEventListener('resize', resizeNet);
+
+function spawnPacket() {
+  if (netNodes.length < 2) return;
+  var a = Math.floor(Math.random() * netNodes.length);
+  var b = a;
+  while (b === a) b = Math.floor(Math.random() * netNodes.length);
+  netPackets.push({ from: a, to: b, t: 0, speed: 0.4 + Math.random() * 0.6 });
+}
+
+function drawNet(dt) {
+  nCtx.clearRect(0, 0, netCanvas.width, netCanvas.height);
+  var alpha = 0.08 + scanProgress * 0.12;
+  // Draw connections (faint lines between nearby nodes)
+  nCtx.strokeStyle = 'rgba(232,48,48,' + (alpha * 0.4) + ')';
+  nCtx.lineWidth = 0.5;
+  for (var i = 0; i < netNodes.length; i++) {
+    for (var j = i + 1; j < netNodes.length; j++) {
+      var dx = netNodes[i].x - netNodes[j].x, dy = netNodes[i].y - netNodes[j].y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 220) {
+        nCtx.beginPath();
+        nCtx.moveTo(netNodes[i].x, netNodes[i].y);
+        nCtx.lineTo(netNodes[j].x, netNodes[j].y);
+        nCtx.stroke();
+      }
+    }
+  }
+  // Draw nodes
+  for (var n = 0; n < netNodes.length; n++) {
+    var nd = netNodes[n];
+    nd.pulse += dt * 0.002;
+    var glow = 0.3 + Math.sin(nd.pulse) * 0.2;
+    nCtx.fillStyle = 'rgba(232,48,48,' + (alpha + glow * 0.2) + ')';
+    nCtx.beginPath();
+    nCtx.arc(nd.x, nd.y, nd.r, 0, Math.PI * 2);
+    nCtx.fill();
+  }
+  // Draw packets
+  for (var p = netPackets.length - 1; p >= 0; p--) {
+    var pk = netPackets[p];
+    pk.t += pk.speed * dt * 0.001;
+    if (pk.t >= 1) { netPackets.splice(p, 1); continue; }
+    var fa = netNodes[pk.from], fb = netNodes[pk.to];
+    var px = fa.x + (fb.x - fa.x) * pk.t;
+    var py = fa.y + (fb.y - fa.y) * pk.t;
+    nCtx.fillStyle = 'rgba(255,80,80,' + (0.6 + scanProgress * 0.3) + ')';
+    nCtx.beginPath();
+    nCtx.arc(px, py, 2.5, 0, Math.PI * 2);
+    nCtx.fill();
+    // Trail
+    nCtx.fillStyle = 'rgba(255,60,60,0.15)';
+    nCtx.beginPath();
+    nCtx.arc(px, py, 6, 0, Math.PI * 2);
+    nCtx.fill();
+  }
+  // Spawn packets based on scan progress
+  if (Math.random() < 0.02 + scanProgress * 0.06) spawnPacket();
+}
+
+// ═══════════════════════════════════════════
+// ── LIVE DATA FEED PANEL ──
+// ═══════════════════════════════════════════
+var dataFeed = document.getElementById('dataFeed');
+var feedItems = [
+  { pct: 8, label: 'PUBLIC IP', key: 'ip' },
+  { pct: 18, label: 'ISP', key: 'isp' },
+  { pct: 28, label: 'ASN', key: 'asn' },
+  { pct: 38, label: 'CITY', key: 'city' },
+  { pct: 48, label: 'REGION', key: 'region' },
+  { pct: 55, label: 'CONN TYPE', key: 'connType' },
+  { pct: 65, label: 'LATENCY', key: 'connRtt' },
+  { pct: 75, label: 'PLATFORM', key: 'platform' },
+  { pct: 85, label: 'GPU', key: 'gpu' }
+];
+var feedFired = {};
+var feedEls = [];
+
+// Pre-build feed rows
+for (var fi = 0; fi < feedItems.length; fi++) {
+  var row = document.createElement('div');
+  row.className = 'df-row';
+  row.innerHTML = '<div class="df-label">' + feedItems[fi].label + '</div><div class="df-val" id="dfv' + fi + '"></div>';
+  dataFeed.appendChild(row);
+  feedEls.push(row);
+}
+
+function typeValue(el, text) {
+  var idx = 0;
+  var str = text || '—';
+  el.textContent = '';
+  var iv = setInterval(function() {
+    el.textContent = str.substring(0, idx + 1);
+    idx++;
+    if (idx >= str.length) clearInterval(iv);
+  }, 35);
+}
+
+function tickDataFeed(pct) {
+  for (var i = 0; i < feedItems.length; i++) {
+    if (pct >= feedItems[i].pct && !feedFired[i]) {
+      feedFired[i] = true;
+      feedEls[i].classList.add('vis');
+      var val = collectedData[feedItems[i].key] || '—';
+      // Truncate long values
+      if (val.length > 22) val = val.substring(0, 20) + '..';
+      typeValue(document.getElementById('dfv' + i), val);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
+// ── FAKE TERMINAL OUTPUT ──
+// ═══════════════════════════════════════════
+var termOut = document.getElementById('termOut');
+var termLines = [];
+var termTimer = 0;
+
+var termTemplates = [
+  function(d) { return '$ traceroute ' + (d.ip || '0.0.0.0'); },
+  function(d) { return '  1  gateway (192.168.1.1)  ' + (1 + Math.floor(Math.random() * 4)) + ' ms'; },
+  function(d) { return '  2  ' + (d.isp || 'ISP') + ' (' + (10 + Math.floor(Math.random() * 240)) + '.' + Math.floor(Math.random() * 256) + '.' + Math.floor(Math.random() * 256) + '.1)  ' + (5 + Math.floor(Math.random() * 25)) + ' ms'; },
+  function(d) { return '  3  core-rtr-' + Math.floor(Math.random() * 99) + '.net (' + Math.floor(Math.random() * 256) + '.' + Math.floor(Math.random() * 256) + '.' + Math.floor(Math.random() * 256) + '.' + Math.floor(Math.random() * 256) + ')  ' + (10 + Math.floor(Math.random() * 40)) + ' ms'; },
+  function(d) { return '$ nslookup ' + (d.ip || '0.0.0.0'); },
+  function(d) { return '  Server: ' + (d.isp || 'dns') + '.resolver.net'; },
+  function(d) { return '  Address: ' + (d.ip || '0.0.0.0') + '#53'; },
+  function(d) { return '$ dig +short ' + (d.ip || '0.0.0.0'); },
+  function(d) { return '  ;; ANSWER: ' + (d.asn || 'AS0') + ' ' + (d.isp || 'Unknown'); },
+  function(d) { return '$ whois ' + (d.ip || '0.0.0.0') + ' | grep -i org'; },
+  function(d) { return '  OrgName: ' + (d.isp || 'Unknown Organization'); },
+  function(d) { return '  NetRange: ' + Math.floor(Math.random() * 256) + '.0.0.0 - ' + Math.floor(Math.random() * 256) + '.255.255.255'; },
+  function(d) { return '$ curl -s ifconfig.me/all'; },
+  function(d) { return '  ip_addr: ' + (d.ip || '0.0.0.0'); },
+  function(d) { return '  country: ' + (d.country || 'Unknown'); },
+  function(d) { return '$ netstat -an | grep ESTABLISHED | wc -l'; },
+  function(d) { return '  ' + (3 + Math.floor(Math.random() * 12)); },
+  function(d) { return '$ openssl s_client -connect target:443 2>/dev/null | head -1'; },
+  function(d) { return '  CONNECTED(' + Math.floor(Math.random() * 9) + '0000003)'; },
+  function(d) { return '$ tcpdump -c 1 -nn host ' + (d.ip || '0.0.0.0'); },
+  function(d) { return '  ' + (d.ip || '0.0.0.0') + ' > 10.0.0.1: Flags [S], seq ' + Math.floor(Math.random() * 999999); }
+];
+var termIdx = 0;
+
+function pushTermLine() {
+  var d = collectedData;
+  var line = termTemplates[termIdx % termTemplates.length](d);
+  termIdx++;
+  var el = document.createElement('div');
+  el.textContent = line;
+  termOut.appendChild(el);
+  // Keep max 8 lines visible
+  while (termOut.children.length > 8) {
+    termOut.removeChild(termOut.firstChild);
+  }
+  termOut.scrollTop = termOut.scrollHeight;
+}
+
+function tickTerminal(dt) {
+  termTimer += dt;
+  var interval = 1800 - scanProgress * 1000; // faster as scan progresses
+  if (interval < 500) interval = 500;
+  if (termTimer > interval) {
+    termTimer = 0;
+    pushTermLine();
+  }
+}
+
+// ═══════════════════════════════════════════
+// ── PULSING GLOW ON LOGO ──
+// ═══════════════════════════════════════════
+var logoCanvasEl = document.getElementById('logoCanvas');
+
+function updateLogoGlow(progress) {
+  if (progress > 0.05 && !logoCanvasEl.classList.contains('pulse')) {
+    logoCanvasEl.classList.add('pulse');
+  }
+  // Intensify glow as scan progresses
+  var intensity = 8 + progress * 24;
+  var opacity = 0.3 + progress * 0.5;
+  logoCanvasEl.style.filter = 'drop-shadow(0 0 ' + intensity + 'px rgba(232,48,48,' + opacity + '))';
 }
 
 function toast(msg, icon) {
@@ -591,6 +813,7 @@ function runScan() {
     if (now - lastCryptSwap > 1200) { lastCryptSwap = now; setCryptTarget(CRYPT_MESSAGES[cryptIdx % CRYPT_MESSAGES.length]); cryptIdx++; }
     tickCrypt(16);
     updateLight(scanProgress);
+    tickDataFeed(pct);
 
     if (pct >= 90) {
       barFill.style.background = 'linear-gradient(90deg, #ff2200, #cc0000, #ff4444)';
@@ -831,6 +1054,9 @@ function mainLoop(now) {
   drawFlowStrings(dt);
   autoCorrupt(dt);
   drawLogo(dt);
+  drawNet(dt);
+  tickTerminal(dt);
+  updateLogoGlow(scanProgress);
 
   requestAnimationFrame(mainLoop);
 }
