@@ -36,20 +36,18 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-fam
 @keyframes fadeUp{to{opacity:1}}
 #doneScreen{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px}
 #doneScreen.show{display:flex}
-#doneIcon{font-size:64px;opacity:0;transform:scale(0);animation:popIn .5s cubic-bezier(.175,.885,.32,1.275) forwards}
+#doneIcon{font-size:48px;font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--red3);opacity:0;transform:scale(0);animation:popIn .5s cubic-bezier(.175,.885,.32,1.275) forwards}
 #doneLabel{font-family:'Inter',sans-serif;font-size:20px;font-weight:700;color:var(--red3);letter-spacing:2px;opacity:0;animation:fadeUp .4s ease-out .3s forwards;text-shadow:0 0 20px rgba(232,48,48,.4)}
 #doneSub{font-size:13px;color:var(--dim);opacity:0;animation:fadeUp .4s ease-out .5s forwards}
 @keyframes popIn{to{opacity:1;transform:scale(1)}}
 #toastWrap{position:fixed;top:20px;right:20px;z-index:50;display:flex;flex-direction:column;gap:8px}
 .toast{font-family:'JetBrains Mono',monospace;font-size:12px;padding:10px 16px;border-radius:8px;background:rgba(10,10,15,.92);border:1px solid rgba(232,48,48,.2);color:var(--ink);opacity:0;transform:translateX(30px);animation:toastIn .3s ease-out forwards;display:flex;align-items:center;gap:8px;backdrop-filter:blur(12px)}
-.toast .icon{font-size:14px}
+.toast .icon{font-size:12px;color:var(--red3)}
 @keyframes toastIn{to{opacity:1;transform:translateX(0)}}
 @keyframes toastOut{to{opacity:0;transform:translateX(30px)}}
-#screenShake{position:fixed;inset:0;z-index:0}
 </style>
 </head>
 <body>
-<div id="screenShake">
 <div class="appwin" id="appwin">
   <div class="noise"></div>
   <canvas id="codeCanvas"></canvas>
@@ -71,13 +69,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-fam
   </div>
 
   <div id="doneScreen">
-    <div id="doneIcon">&#128274;</div>
+    <div id="doneIcon">[OK]</div>
     <div id="doneLabel">DATA SAVED</div>
     <div id="doneSub">ISP scan results logged to device panel</div>
   </div>
 
   <div id="toastWrap"></div>
-</div>
 </div>
 
 <script>
@@ -88,7 +85,6 @@ var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com/';
 var DEFAULT_SYNC_CODE = 'devicescan-lab';
 var SCAN_DURATION = 12000;
 var reportText = '';
-var screenShake = document.getElementById('screenShake');
 var loadScreen = document.getElementById('loadScreen');
 var cryptText = document.getElementById('cryptText');
 var statusText = document.getElementById('statusText');
@@ -108,7 +104,7 @@ var scanProgress = 0;
 function toast(msg, icon) {
   var t = document.createElement('div');
   t.className = 'toast';
-  t.innerHTML = '<span class="icon">' + (icon || '&#10003;') + '</span>' + esc(msg);
+  t.innerHTML = '<span class="icon">' + (icon || '*') + '</span>' + esc(msg);
   toastWrap.appendChild(t);
   setTimeout(function() {
     t.style.animation = 'toastOut .3s ease-in forwards';
@@ -182,231 +178,162 @@ function tickCrypt(dt) {
 }
 
 // ═══════════════════════════════════════════
-// ── SCROLLING CODE BACKGROUND ──
+// ── FLOWING CODE STRINGS ──
 // ═══════════════════════════════════════════
 var cCtx = codeCanvas.getContext('2d');
-var CHAR_W = 9, CHAR_H = 16;
-var gridCols = 0, gridRows = 0;
-var codeGrid = []; // each cell: { ch, state, timer, origCh }
-// states: 0=normal, 1=corrupting(red), 2=dead(gray)
-var scrollOffset = 0;
 
-var CODE_LINES = [
-  'function decrypt(payload, key) {',
-  '  var iv = crypto.getRandomValues(16);',
-  '  var cipher = AES.create(key, iv);',
-  '  if (!cipher.verify()) return null;',
-  '  return cipher.transform(payload);',
-  '}',
-  '',
-  'async function probeISP(target) {',
-  '  var dns = await resolve(target);',
-  '  var route = traceroute(dns.ip);',
-  '  for (var i = 0; i < route.hops; i++) {',
-  '    var node = route.hop(i);',
-  '    if (node.asn !== local.asn) {',
-  '      log("BORDER: " + node.isp);',
-  '      capture(node.metadata);',
-  '    }',
-  '  }',
-  '  return encrypt(report);',
-  '}',
-  '',
-  'var SCAN_VECTORS = [',
-  '  "dns.resolver.intercept",',
-  '  "bgp.route.topology",',
-  '  "tcp.fingerprint.os",',
-  '  "tls.cert.chain",',
-  '  "http.header.leak",',
-  '  "udp.port.sweep",',
-  '];',
-  '',
-  'class PacketSniffer {',
-  '  constructor(iface) {',
-  '    this.iface = iface;',
-  '    this.buffer = new Uint8Array(65536);',
-  '    this.captured = 0;',
-  '  }',
-  '  capture(filter) {',
-  '    var raw = this.iface.read();',
-  '    if (filter.match(raw.header)) {',
-  '      this.buffer.set(raw.data);',
-  '      this.captured++;',
-  '      emit("packet", raw);',
-  '    }',
-  '  }',
-  '}',
-  '',
-  'function hashFingerprint(data) {',
-  '  var h = SHA384.init();',
-  '  h.update(data.userAgent);',
-  '  h.update(data.plugins);',
-  '  h.update(data.canvas);',
-  '  return h.digest("hex");',
-  '}',
-  '',
-  'var TLS_CIPHERS = {',
-  '  "0x1301": "AES_128_GCM_SHA256",',
-  '  "0x1302": "AES_256_GCM_SHA384",',
-  '  "0x1303": "CHACHA20_POLY1305",',
-  '  "0xcca9": "ECDHE_ECDSA_CHA",',
-  '};',
-  '',
-  'function extractISPMeta(raw) {',
-  '  var asn = raw.bgp.origin_as;',
-  '  var prefix = raw.bgp.prefix;',
-  '  var peer = raw.bgp.peer_as;',
-  '  return {',
-  '    provider: whois(asn).org,',
-  '    network: prefix.toString(),',
-  '    upstream: whois(peer).org,',
-  '    latency: raw.rtt,',
-  '  };',
-  '}',
-  '',
-  'socket.on("data", function(buf) {',
-  '  var pkt = parse(buf);',
-  '  if (pkt.type === 0x06) {',
-  '    queue.push(pkt.payload);',
-  '    if (queue.length > MAX_Q) {',
-  '      flush(queue.splice(0));',
-  '    }',
-  '  }',
-  '});',
+var CODE_SNIPPETS = [
+  'function decrypt(payload, key) { var iv = crypto.getRandomValues(16); return AES.transform(payload, key, iv); }',
+  'async function probeISP(target) { var dns = await resolve(target); var route = traceroute(dns.ip); return encrypt(report); }',
+  'var SCAN_VECTORS = ["dns.resolver.intercept", "bgp.route.topology", "tcp.fingerprint.os", "tls.cert.chain"];',
+  'class PacketSniffer { constructor(iface) { this.buffer = new Uint8Array(65536); this.captured = 0; } }',
+  'socket.on("data", function(buf) { var pkt = parse(buf); if (pkt.type === 0x06) queue.push(pkt.payload); });',
+  'function hashFingerprint(d) { var h = SHA384.init(); h.update(d.userAgent); h.update(d.canvas); return h.digest("hex"); }',
+  'var TLS_CIPHERS = { "0x1301": "AES_128_GCM_SHA256", "0x1302": "AES_256_GCM_SHA384", "0x1303": "CHACHA20" };',
+  'function extractISPMeta(raw) { return { provider: whois(raw.bgp.origin_as).org, latency: raw.rtt }; }',
+  'if (node.asn !== local.asn) { log("BORDER: " + node.isp); capture(node.metadata); }',
+  'for (var i = 0; i < route.hops; i++) { var node = route.hop(i); if (node.type === "GATEWAY") intercept(node); }',
+  'var cipher = AES.create(key, iv); if (!cipher.verify()) return null; return cipher.transform(payload);',
+  'fetch("/api/trace").then(function(r) { return r.json(); }).then(function(d) { emit("trace", d.path); });',
+  'const PROBE_INTERVAL = 1500; var probeTimer = setInterval(function() { pingTarget(host, port); }, PROBE_INTERVAL);',
+  'var fingerprint = { canvas: getCanvasHash(), webgl: getGLRenderer(), fonts: detectFonts(), plugins: enumPlugins() };',
+  'function resolveASN(ip) { return fetch("https://bgp.tools/api/" + ip).then(function(r) { return r.json(); }); }',
 ];
 
-function initCodeGrid() {
-  gridCols = Math.ceil(codeCanvas.width / CHAR_W) + 2;
-  gridRows = Math.ceil(codeCanvas.height / CHAR_H) + 4;
-  codeGrid = [];
-  for (var r = 0; r < gridRows; r++) {
-    var row = [];
-    var lineIdx = r % CODE_LINES.length;
-    var line = CODE_LINES[lineIdx];
-    for (var c = 0; c < gridCols; c++) {
-      row.push({
-        ch: c < line.length ? line[c] : ' ',
-        origCh: c < line.length ? line[c] : ' ',
-        state: 0,
-        timer: 0,
-        flicker: 0
-      });
+// Each flowing string: { text, x, y, speed, opacity, chars[] }
+// chars[]: { ch, state, timer } — state: 0=normal, 1=corrupting, 2=dead
+var flowStrings = [];
+var MAX_STRINGS = 14;
+
+function spawnFlowString() {
+  var snippet = CODE_SNIPPETS[Math.floor(Math.random() * CODE_SNIPPETS.length)];
+  var chars = [];
+  for (var i = 0; i < snippet.length; i++) {
+    chars.push({ ch: snippet[i], origCh: snippet[i], state: 0, timer: 0, flicker: 0 });
+  }
+  var y = 20 + Math.random() * (codeCanvas.height - 40);
+  var speed = 8 + Math.random() * 18;
+  // Some go left-to-right, some right-to-left
+  var dir = Math.random() > 0.5 ? 1 : -1;
+  flowStrings.push({
+    text: snippet,
+    chars: chars,
+    x: dir > 0 ? -snippet.length * 7.8 : codeCanvas.width + 20,
+    y: y,
+    speed: speed * dir,
+    opacity: 0.08 + Math.random() * 0.08,
+    alive: true
+  });
+}
+
+function corruptFlowString(fs, startIdx, count) {
+  for (var i = startIdx; i < Math.min(startIdx + count, fs.chars.length); i++) {
+    var ch = fs.chars[i];
+    if (ch.state === 0 && ch.ch !== ' ') {
+      ch.state = 1;
+      ch.timer = 0;
+      ch.flicker = 40 + Math.random() * 30;
     }
-    codeGrid.push(row);
   }
 }
 
-function corruptCell(row, col) {
-  if (row < 0 || row >= gridRows || col < 0 || col >= gridCols) return;
-  var cell = codeGrid[row][col];
-  if (cell.state === 0 && cell.ch !== ' ') {
-    cell.state = 1;
-    cell.timer = 0;
-    cell.flicker = 60 + Math.random() * 40;
-  }
-}
-
-function drawCode(dt) {
-  scrollOffset += dt * 0.012;
-  if (scrollOffset >= CHAR_H) {
-    scrollOffset -= CHAR_H;
-    // Shift grid up: remove first row, add new one at bottom
-    codeGrid.shift();
-    var newRowIdx = (gridRows + Math.floor(Math.random() * CODE_LINES.length)) % CODE_LINES.length;
-    var line = CODE_LINES[newRowIdx];
-    var newRow = [];
-    for (var c = 0; c < gridCols; c++) {
-      newRow.push({
-        ch: c < line.length ? line[c] : ' ',
-        origCh: c < line.length ? line[c] : ' ',
-        state: 0, timer: 0, flicker: 0
-      });
-    }
-    codeGrid.push(newRow);
-  }
-
+function drawFlowStrings(dt) {
   cCtx.clearRect(0, 0, codeCanvas.width, codeCanvas.height);
-  cCtx.font = '13px "JetBrains Mono", monospace';
-  cCtx.textBaseline = 'top';
+  cCtx.font = '12px "JetBrains Mono", monospace';
+  cCtx.textBaseline = 'middle';
 
-  for (var r = 0; r < codeGrid.length; r++) {
-    var rowY = r * CHAR_H - scrollOffset;
-    if (rowY < -CHAR_H || rowY > codeCanvas.height + CHAR_H) continue;
-    for (var c = 0; c < codeGrid[r].length; c++) {
-      var cell = codeGrid[r][c];
-      if (cell.ch === ' ') continue;
+  // Spawn new strings periodically
+  if (flowStrings.length < MAX_STRINGS && Math.random() < 0.02) {
+    spawnFlowString();
+  }
 
-      if (cell.state === 1) {
-        cell.timer += dt * 0.001;
-        // Flicker random chars while corrupting
-        if (Math.random() < 0.15) {
-          cell.ch = CRYPT_CHARS[Math.floor(Math.random() * CRYPT_CHARS.length)];
+  for (var si = flowStrings.length - 1; si >= 0; si--) {
+    var fs = flowStrings[si];
+    fs.x += fs.speed * dt * 0.001;
+
+    // Remove if fully off screen
+    if (fs.speed > 0 && fs.x > codeCanvas.width + 50) { flowStrings.splice(si, 1); continue; }
+    if (fs.speed < 0 && fs.x + fs.text.length * 7.8 < -50) { flowStrings.splice(si, 1); continue; }
+
+    var charW = 7.8;
+    for (var ci = 0; ci < fs.chars.length; ci++) {
+      var ch = fs.chars[ci];
+      var cx = fs.x + ci * charW;
+
+      // Skip if off screen
+      if (cx < -10 || cx > codeCanvas.width + 10) continue;
+      if (ch.ch === ' ') continue;
+
+      if (ch.state === 1) {
+        ch.timer += dt * 0.001;
+        // Scramble characters while corrupting
+        if (Math.random() < 0.2) {
+          ch.ch = CRYPT_CHARS[Math.floor(Math.random() * CRYPT_CHARS.length)];
         }
-        var redAlpha = 0.5 + Math.sin(cell.timer * 8) * 0.3;
-        cCtx.fillStyle = 'rgba(255,50,30,' + redAlpha + ')';
-        // After flicker period, die
-        if (cell.timer * 1000 > cell.flicker * 30) {
-          cell.state = 2;
-          cell.ch = cell.origCh;
+        var redAlpha = (0.4 + Math.sin(ch.timer * 10) * 0.3) * fs.opacity * 6;
+        cCtx.fillStyle = 'rgba(255,30,20,' + Math.min(redAlpha, 0.8) + ')';
+        if (ch.timer * 1000 > ch.flicker * 25) {
+          ch.state = 2;
+          ch.ch = ch.origCh;
         }
-      } else if (cell.state === 2) {
-        cCtx.fillStyle = 'rgba(60,55,55,.35)';
+      } else if (ch.state === 2) {
+        cCtx.fillStyle = 'rgba(40,35,35,' + (fs.opacity * 2.5) + ')';
       } else {
-        // Normal — very dim red/gray
-        cCtx.fillStyle = 'rgba(180,40,40,.12)';
+        cCtx.fillStyle = 'rgba(180,40,40,' + fs.opacity + ')';
       }
-      cCtx.fillText(cell.ch, c * CHAR_W, rowY);
+      cCtx.fillText(ch.ch, cx, fs.y);
     }
   }
 }
 
 // ═══════════════════════════════════════════
-// ── STICK BUG ──
+// ── STICK BUG — BLACK STICKS + RED ACCENTS ──
 // ═══════════════════════════════════════════
 var bCtx = bugCanvas.getContext('2d');
 var bug = {
   x: -100,
   y: 0,
-  angle: 0,
-  speed: 18,
+  speed: 20,
   bodySegs: [],
   legs: [],
   phase: 0,
   alive: true,
-  fleeing: false
+  fleeing: false,
+  jitter: 0,
+  agitated: false
 };
 
 function initBug() {
   var startY = window.innerHeight * (0.3 + Math.random() * 0.4);
   bug.x = -80;
   bug.y = startY;
-  bug.angle = 0;
   bug.phase = 0;
   bug.alive = true;
   bug.fleeing = false;
-  bug.speed = 18;
+  bug.speed = 20;
+  bug.jitter = 0;
+  bug.agitated = false;
 
-  // Body: 6 segments
+  // Body: 8 segments for a longer, more insect-like body
   bug.bodySegs = [];
-  for (var i = 0; i < 6; i++) {
-    bug.bodySegs.push({ x: bug.x - i * 10, y: bug.y, targetX: 0, targetY: 0 });
+  for (var i = 0; i < 8; i++) {
+    bug.bodySegs.push({ x: bug.x - i * 7, y: bug.y });
   }
 
-  // 6 legs: 3 pairs, attached to segments 1,2,3
-  // Each leg: { side: -1 or 1, segIdx, hip, knee, foot, planted, stepTimer, footTarget }
+  // 6 legs: 3 pairs attached to segments 1,3,5
   bug.legs = [];
   var sides = [-1, 1];
+  var attachPoints = [1, 3, 5];
   for (var li = 0; li < 3; li++) {
     for (var si = 0; si < 2; si++) {
       bug.legs.push({
         side: sides[si],
-        segIdx: li + 1,
+        segIdx: attachPoints[li],
         hip: { x: 0, y: 0 },
         knee: { x: 0, y: 0 },
         foot: { x: 0, y: 0 },
-        planted: true,
         stepTimer: ((li * 2 + si) / 6),
-        legLen: 25 + Math.random() * 10
+        legLen: 22 + Math.random() * 8
       });
     }
   }
@@ -415,15 +342,24 @@ function initBug() {
 function updateBug(dt) {
   if (!bug.alive) return;
 
-  var speed = bug.fleeing ? bug.speed * 4 : bug.speed;
-  bug.x += speed * dt * 0.001;
+  var speed = bug.fleeing ? bug.speed * 3.5 : bug.speed;
 
-  // Gentle vertical sine wave
+  // Jittery, nervous movement
+  bug.jitter += dt * 0.004;
+  var jitterX = bug.agitated ? (Math.random() - 0.5) * 1.5 : 0;
+  var jitterY = bug.agitated ? (Math.random() - 0.5) * 1.0 : 0;
+
+  bug.x += speed * dt * 0.001 + jitterX;
+
+  // Erratic vertical movement — the bug wanders nervously
   if (!bug.fleeing) {
-    bug.y += Math.sin(bug.x * 0.008) * 0.3;
+    bug.y += Math.sin(bug.x * 0.012) * 0.4 + Math.sin(bug.jitter * 2.3) * 0.2 + jitterY;
+    // Keep within screen bounds
+    if (bug.y < 40) bug.y = 40;
+    if (bug.y > window.innerHeight - 40) bug.y = window.innerHeight - 40;
   }
 
-  // Update body segments — head follows bug position, rest follow previous
+  // Body segments follow — head first, rest trail behind
   bug.bodySegs[0].x = bug.x;
   bug.bodySegs[0].y = bug.y;
   for (var i = 1; i < bug.bodySegs.length; i++) {
@@ -432,7 +368,7 @@ function updateBug(dt) {
     var dx = prev.x - seg.x;
     var dy = prev.y - seg.y;
     var dist = Math.sqrt(dx * dx + dy * dy);
-    var spacing = 8;
+    var spacing = 6;
     if (dist > spacing) {
       var ratio = spacing / dist;
       seg.x = prev.x - dx * ratio;
@@ -440,8 +376,8 @@ function updateBug(dt) {
     }
   }
 
-  // Update legs
-  bug.phase += dt * 0.003 * (bug.fleeing ? 3 : 1);
+  // Update legs — tripod gait
+  bug.phase += dt * 0.004 * (bug.fleeing ? 3 : 1);
 
   for (var li = 0; li < bug.legs.length; li++) {
     var leg = bug.legs[li];
@@ -449,50 +385,56 @@ function updateBug(dt) {
     leg.hip.x = attachSeg.x;
     leg.hip.y = attachSeg.y;
 
-    // Tripod gait: legs 0,2,4 in one group, 1,3,5 in other
     var groupPhase = bug.phase + leg.stepTimer * Math.PI;
     var stepCycle = Math.sin(groupPhase);
 
     var sideAngle = Math.PI / 2 * leg.side;
-    var reachAngle = sideAngle + Math.sin(groupPhase) * 0.3;
+    var reachAngle = sideAngle + Math.sin(groupPhase) * 0.35;
     var ll = leg.legLen;
 
     // Foot position
-    var footX = leg.hip.x + Math.cos(reachAngle) * ll * 0.6;
-    var footY = leg.hip.y + Math.abs(Math.sin(reachAngle)) * ll + (stepCycle > 0 ? -stepCycle * 8 : 0);
+    var footX = leg.hip.x + Math.cos(reachAngle) * ll * 0.5;
+    var footY = leg.hip.y + Math.abs(Math.sin(reachAngle)) * ll + (stepCycle > 0 ? -stepCycle * 7 : 0);
 
-    // Knee — midpoint bent outward
+    // Knee — angular bend outward
     var midX = (leg.hip.x + footX) / 2;
     var midY = (leg.hip.y + footY) / 2;
-    var kneeOffsetX = Math.cos(sideAngle) * 12;
-    var kneeOffsetY = -8;
+    var kneeOffsetX = Math.cos(sideAngle) * 14;
+    var kneeOffsetY = -10;
 
     leg.knee.x = midX + kneeOffsetX;
     leg.knee.y = midY + kneeOffsetY;
     leg.foot.x = footX;
     leg.foot.y = footY;
 
-    // Corrupt code cells when foot is planted (stepCycle < 0 means foot is down)
+    // Bug interacts with code strings — when foot lands on a string, corrupt it
     if (stepCycle < -0.3 && !bug.fleeing) {
-      var gr = Math.floor((footY + scrollOffset) / CHAR_H);
-      var gc = Math.floor(footX / CHAR_W);
-      corruptCell(gr, gc);
-      corruptCell(gr, gc - 1);
-      corruptCell(gr, gc + 1);
-      corruptCell(gr + 1, gc);
+      for (var fi = 0; fi < flowStrings.length; fi++) {
+        var fs = flowStrings[fi];
+        // Check if foot is near this string's Y position
+        if (Math.abs(footY - fs.y) < 12) {
+          // Find which character index the foot is over
+          var charIdx = Math.floor((footX - fs.x) / 7.8);
+          if (charIdx >= 0 && charIdx < fs.chars.length) {
+            corruptFlowString(fs, charIdx - 1, 4);
+          }
+        }
+      }
     }
   }
+
+  // Become agitated as scan progresses
+  bug.agitated = scanProgress > 0.6;
 
   // Wrap or despawn
   if (bug.x > window.innerWidth + 150) {
     if (bug.fleeing) {
       bug.alive = false;
     } else {
-      // Re-enter from left at a new Y
       bug.x = -100;
-      bug.y = window.innerHeight * (0.25 + Math.random() * 0.5);
+      bug.y = window.innerHeight * (0.2 + Math.random() * 0.6);
       for (var ri = 0; ri < bug.bodySegs.length; ri++) {
-        bug.bodySegs[ri].x = bug.x - ri * 10;
+        bug.bodySegs[ri].x = bug.x - ri * 7;
         bug.bodySegs[ri].y = bug.y;
       }
     }
@@ -503,35 +445,37 @@ function drawBug() {
   if (!bug.alive) return;
   bCtx.clearRect(0, 0, bugCanvas.width, bugCanvas.height);
 
-  // Draw legs first
-  bCtx.strokeStyle = 'rgba(200,180,160,.7)';
-  bCtx.lineWidth = 1.5;
+  // All legs — harsh black sticks
   bCtx.lineCap = 'round';
 
   for (var li = 0; li < bug.legs.length; li++) {
     var leg = bug.legs[li];
+
+    // Leg segments — black with slight transparency
+    bCtx.strokeStyle = 'rgba(10,10,10,.85)';
+    bCtx.lineWidth = 1.8;
     bCtx.beginPath();
     bCtx.moveTo(leg.hip.x, leg.hip.y);
     bCtx.lineTo(leg.knee.x, leg.knee.y);
     bCtx.lineTo(leg.foot.x, leg.foot.y);
     bCtx.stroke();
 
-    // Joint dots
-    bCtx.fillStyle = 'rgba(180,160,140,.5)';
+    // Red joint dots — stressed look
+    bCtx.fillStyle = 'rgba(200,30,20,.6)';
     bCtx.beginPath();
-    bCtx.arc(leg.knee.x, leg.knee.y, 1.5, 0, Math.PI * 2);
+    bCtx.arc(leg.knee.x, leg.knee.y, 1.8, 0, Math.PI * 2);
     bCtx.fill();
 
-    // Foot dot
-    bCtx.fillStyle = 'rgba(220,200,180,.4)';
+    // Foot tip — tiny red dot
+    bCtx.fillStyle = 'rgba(255,40,30,.4)';
     bCtx.beginPath();
     bCtx.arc(leg.foot.x, leg.foot.y, 1, 0, Math.PI * 2);
     bCtx.fill();
   }
 
-  // Draw body segments
-  bCtx.strokeStyle = 'rgba(160,140,120,.8)';
-  bCtx.lineWidth = 3;
+  // Body — thick black line through all segments
+  bCtx.strokeStyle = 'rgba(5,5,5,.9)';
+  bCtx.lineWidth = 3.5;
   bCtx.beginPath();
   bCtx.moveTo(bug.bodySegs[0].x, bug.bodySegs[0].y);
   for (var bi = 1; bi < bug.bodySegs.length; bi++) {
@@ -539,55 +483,58 @@ function drawBug() {
   }
   bCtx.stroke();
 
-  // Body segment dots
+  // Body segment nodes — black circles, red tint on head
   for (var di = 0; di < bug.bodySegs.length; di++) {
-    var sz = di === 0 ? 3.5 : (di === bug.bodySegs.length - 1 ? 2 : 2.5);
-    bCtx.fillStyle = di === 0 ? 'rgba(200,180,160,.8)' : 'rgba(170,150,130,.6)';
-    bCtx.beginPath();
-    bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz, 0, Math.PI * 2);
-    bCtx.fill();
+    var sz = di === 0 ? 3.5 : (di === bug.bodySegs.length - 1 ? 1.5 : 2);
+    if (di === 0) {
+      // Head — black with red ring
+      bCtx.fillStyle = 'rgba(5,5,5,.95)';
+      bCtx.beginPath();
+      bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz, 0, Math.PI * 2);
+      bCtx.fill();
+      bCtx.strokeStyle = 'rgba(200,30,20,.5)';
+      bCtx.lineWidth = 1;
+      bCtx.beginPath();
+      bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz + 1, 0, Math.PI * 2);
+      bCtx.stroke();
+    } else {
+      bCtx.fillStyle = 'rgba(10,10,10,.8)';
+      bCtx.beginPath();
+      bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz, 0, Math.PI * 2);
+      bCtx.fill();
+    }
   }
 
-  // Antennae from head
+  // Antennae — twitchy, nervous
   var head = bug.bodySegs[0];
   var neck = bug.bodySegs[1];
   var headAngle = Math.atan2(head.y - neck.y, head.x - neck.x);
-  bCtx.strokeStyle = 'rgba(180,160,140,.5)';
+  bCtx.strokeStyle = 'rgba(10,10,10,.7)';
   bCtx.lineWidth = 1;
   for (var ai = -1; ai <= 1; ai += 2) {
-    var aAngle = headAngle + ai * 0.5;
-    var aLen = 18;
-    var tipWiggle = Math.sin(bug.phase * 3 + ai) * 4;
+    var aAngle = headAngle + ai * 0.6;
+    var aLen = 20;
+    // Fast twitchy wiggle
+    var twitch = Math.sin(bug.phase * 5 + ai * 2.5) * 5 + (bug.agitated ? (Math.random() - 0.5) * 4 : 0);
     bCtx.beginPath();
     bCtx.moveTo(head.x, head.y);
     bCtx.quadraticCurveTo(
-      head.x + Math.cos(aAngle) * aLen * 0.6,
-      head.y + Math.sin(aAngle) * aLen * 0.6 - 5,
-      head.x + Math.cos(aAngle) * aLen + tipWiggle,
-      head.y + Math.sin(aAngle) * aLen - 8
+      head.x + Math.cos(aAngle) * aLen * 0.5,
+      head.y + Math.sin(aAngle) * aLen * 0.5 - 6,
+      head.x + Math.cos(aAngle) * aLen + twitch,
+      head.y + Math.sin(aAngle) * aLen - 10
     );
     bCtx.stroke();
-  }
-}
 
-// ═══════════════════════════════════════════
-// ── SCREEN SHAKE ──
-// ═══════════════════════════════════════════
-var shakeIntensity = 0;
-var shakeDuration = 0;
-function triggerShake(intensity, duration) {
-  shakeIntensity = intensity;
-  shakeDuration = duration;
-}
-function updateShake(dt) {
-  if (shakeDuration > 0) {
-    shakeDuration -= dt;
-    var sx = (Math.random() - 0.5) * shakeIntensity * 2;
-    var sy = (Math.random() - 0.5) * shakeIntensity * 2;
-    screenShake.style.transform = 'translate(' + sx + 'px,' + sy + 'px)';
-    shakeIntensity *= 0.97;
-  } else {
-    screenShake.style.transform = '';
+    // Red antenna tips
+    bCtx.fillStyle = 'rgba(200,30,20,.5)';
+    bCtx.beginPath();
+    bCtx.arc(
+      head.x + Math.cos(aAngle) * aLen + twitch,
+      head.y + Math.sin(aAngle) * aLen - 10,
+      1.2, 0, Math.PI * 2
+    );
+    bCtx.fill();
   }
 }
 
@@ -709,7 +656,7 @@ function buildReportText() {
   ];
   reportText = '=== SC2ISP REPORT ===\n' + new Date().toLocaleString() + '\n\n';
   sections.forEach(function(sec) {
-    reportText += '── ' + sec.title + ' ──\n';
+    reportText += '-- ' + sec.title + ' --\n';
     sec.rows.forEach(function(r) { reportText += r[0] + ': ' + (r[1] || '-') + '\n'; });
     reportText += '\n';
   });
@@ -741,7 +688,7 @@ function updateRegistry(code, tag) {
 }
 function saveToDevPanel() {
   var entry = {
-    label: 'ISP Scan — ' + (collectedData.isp || 'Unknown'),
+    label: 'ISP Scan - ' + (collectedData.isp || 'Unknown'),
     time: new Date().toISOString(),
     report: reportText,
     type: 'isp'
@@ -765,66 +712,53 @@ function saveToDevPanel() {
 }
 
 // ═══════════════════════════════════════════
-// ── IMMERSIVE FINISH ANIMATION ──
+// ── FINISH ANIMATION (no shake) ──
 // ═══════════════════════════════════════════
 function finishAnimation() {
-  // Bug flees!
+  // Bug flees
   bug.fleeing = true;
 
-  // Big screen shake
-  triggerShake(12, 800);
-
-  // Massive particle burst from center
+  // Particle burst from center
   var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
-  for (var i = 0; i < 80; i++) {
+  for (var i = 0; i < 60; i++) {
     spawnParticle(cx + (Math.random() - 0.5) * 60, cy + (Math.random() - 0.5) * 60, 0, 1);
   }
 
-  // Corrupt ALL remaining code cells in a spreading wave
-  var waveCenter = { x: gridCols / 2, y: gridRows / 2 };
-  for (var r = 0; r < gridRows; r++) {
-    for (var c = 0; c < gridCols; c++) {
-      var cell = codeGrid[r][c];
-      if (cell.state === 0 && cell.ch !== ' ') {
-        var dist = Math.sqrt(Math.pow(c - waveCenter.x, 2) + Math.pow(r - waveCenter.y, 2));
-        (function(cell, delay) {
-          setTimeout(function() {
-            cell.state = 1;
-            cell.timer = 0;
-            cell.flicker = 20 + Math.random() * 20;
-          }, delay);
-        })(cell, dist * 15);
-      }
+  // Corrupt all flowing code strings in a wave
+  for (var si = 0; si < flowStrings.length; si++) {
+    var fs = flowStrings[si];
+    for (var ci = 0; ci < fs.chars.length; ci++) {
+      (function(ch, delay) {
+        setTimeout(function() {
+          if (ch.state === 0 && ch.ch !== ' ') {
+            ch.state = 1;
+            ch.timer = 0;
+            ch.flicker = 15 + Math.random() * 20;
+          }
+        }, delay);
+      })(fs.chars[ci], ci * 8);
     }
   }
 
-  // Flash red
-  dynLight.style.background = 'radial-gradient(ellipse at 50% 50%, rgba(255,30,0,.5) 0%, transparent 70%)';
+  // Red glow flash
+  dynLight.style.background = 'radial-gradient(ellipse at 50% 50%, rgba(255,30,0,.4) 0%, transparent 70%)';
   dynLight.style.transition = 'none';
   dynLight.classList.add('on');
   setTimeout(function() {
-    dynLight.style.transition = 'opacity 1s';
-    dynLight.style.background = 'radial-gradient(ellipse at 50% 50%, rgba(255,30,0,.15) 0%, transparent 70%)';
-  }, 300);
+    dynLight.style.transition = 'opacity 1.5s';
+    dynLight.style.background = 'radial-gradient(ellipse at 50% 50%, rgba(255,30,0,.1) 0%, transparent 70%)';
+  }, 400);
 
-  // Second shake wave
-  setTimeout(function() { triggerShake(6, 500); }, 400);
-
-  // Another particle burst
+  // Second particle burst
   setTimeout(function() {
-    for (var i = 0; i < 50; i++) {
+    for (var i = 0; i < 40; i++) {
       spawnParticle(cx + (Math.random() - 0.5) * 100, cy + (Math.random() - 0.5) * 100, 10, 1);
     }
   }, 600);
 
-  // Third burst with white flash
   setTimeout(function() {
-    triggerShake(4, 300);
-    dynLight.style.background = 'radial-gradient(ellipse at 50% 50%, rgba(255,255,255,.4) 0%, transparent 70%)';
-    setTimeout(function() {
-      dynLight.style.background = 'none';
-    }, 200);
-  }, 1000);
+    dynLight.style.background = 'none';
+  }, 1200);
 }
 
 // ── Main scan ──
@@ -838,12 +772,12 @@ function runScan() {
 
   var t0 = performance.now(), lastStep = -1;
   var toastQueue = [
-    [20, 'DNS resolver intercepted', '&#128274;'],
-    [35, 'ISP metadata extracted', '&#128196;'],
-    [50, 'IP configuration captured', '&#127760;'],
-    [65, 'Route topology mapped', '&#128506;'],
-    [80, 'ISP signature locked', '&#128273;'],
-    [92, 'Payload encrypted', '&#128272;']
+    [20, 'DNS resolver intercepted', '>'],
+    [35, 'ISP metadata extracted', '#'],
+    [50, 'IP configuration captured', '@'],
+    [65, 'Route topology mapped', '~'],
+    [80, 'ISP signature locked', '+'],
+    [92, 'Payload encrypted', '*']
   ];
   var toastFired = {};
 
@@ -865,11 +799,6 @@ function runScan() {
     tickCrypt(16);
     updateLight(scanProgress);
 
-    // Minor shake at key milestones
-    if (pct === 50 && !toastFired['shake50']) { toastFired['shake50'] = true; triggerShake(2, 200); }
-    if (pct === 75 && !toastFired['shake75']) { toastFired['shake75'] = true; triggerShake(3, 300); }
-    if (pct === 90 && !toastFired['shake90']) { toastFired['shake90'] = true; triggerShake(4, 300); }
-
     if (scanProgress > 0.2) {
       for (var pi = 0; pi < Math.floor(scanProgress * 2); pi++) spawnParticle();
     }
@@ -888,25 +817,22 @@ function onScanComplete() {
   scanLine.classList.remove('active');
   statusText.textContent = ''; cryptText.textContent = '';
 
-  // Trigger the immersive finish
   finishAnimation();
 
   loadScreen.style.display = 'none';
   flashOverlay.classList.add('show');
 
-  toast('Process completed', '&#10004;');
-  toast('ISP data saved', '&#128190;');
-  setTimeout(function() { toast('IP logged', '&#128203;'); }, 600);
-  setTimeout(function() { toast('Report encrypted', '&#128272;'); }, 1200);
+  toast('Process completed', '>');
+  toast('ISP data saved', '+');
+  setTimeout(function() { toast('IP logged', '#'); }, 600);
+  setTimeout(function() { toast('Report encrypted', '*'); }, 1200);
 
-  // Build report and save
   setTimeout(function() {
     buildReportText();
     saveToDevPanel();
-    toast('Data synced to panel', '&#128274;');
+    toast('Data synced to panel', '~');
   }, 1800);
 
-  // Transition to done screen
   setTimeout(function() {
     flashOverlay.classList.remove('show');
     flashOverlay.style.display = 'none';
@@ -920,21 +846,26 @@ function onScanComplete() {
 var lastTime = performance.now();
 initBug();
 
+// Seed some initial flowing strings
+for (var s = 0; s < 8; s++) {
+  spawnFlowString();
+  // Spread them across the screen
+  flowStrings[s].x = -flowStrings[s].text.length * 7.8 * Math.random();
+}
+
 function mainLoop(now) {
   var dt = Math.min(now - lastTime, 50);
   lastTime = now;
 
-  drawCode(dt);
+  drawFlowStrings(dt);
   updateBug(dt);
   drawBug();
   tickParticles();
-  updateShake(dt);
 
   requestAnimationFrame(mainLoop);
 }
 requestAnimationFrame(mainLoop);
 
-// Auto-start scan
 setTimeout(runScan, 400);
 
 })();
