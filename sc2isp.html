@@ -141,8 +141,10 @@ function resizeNet() {
   netCanvas.height = window.innerHeight;
   buildNetNodes();
 }
+var netEdges = [];
 function buildNetNodes() {
   netNodes = [];
+  netEdges = [];
   var w = netCanvas.width, h = netCanvas.height;
   var count = 12 + Math.floor(Math.random() * 6);
   for (var i = 0; i < count; i++) {
@@ -153,6 +155,15 @@ function buildNetNodes() {
       pulse: Math.random() * Math.PI * 2
     });
   }
+  // Pre-compute edges (which nodes connect)
+  for (var a = 0; a < netNodes.length; a++) {
+    for (var b = a + 1; b < netNodes.length; b++) {
+      var dx = netNodes[a].x - netNodes[b].x, dy = netNodes[a].y - netNodes[b].y;
+      if (Math.sqrt(dx * dx + dy * dy) < 220) {
+        netEdges.push([a, b]);
+      }
+    }
+  }
 }
 resizeNet();
 window.addEventListener('resize', resizeNet);
@@ -160,44 +171,26 @@ window.addEventListener('resize', resizeNet);
 function drawNet(dt) {
   nCtx.clearRect(0, 0, netCanvas.width, netCanvas.height);
   var alpha = 0.08 + scanProgress * 0.12;
-  // Draw connections (faint lines between nearby nodes)
+  // Draw pre-computed edges in a single path
   nCtx.strokeStyle = 'rgba(232,48,48,' + (alpha * 0.4) + ')';
   nCtx.lineWidth = 0.5;
-  for (var i = 0; i < netNodes.length; i++) {
-    for (var j = i + 1; j < netNodes.length; j++) {
-      var dx = netNodes[i].x - netNodes[j].x, dy = netNodes[i].y - netNodes[j].y;
-      var dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 220) {
-        nCtx.beginPath();
-        nCtx.moveTo(netNodes[i].x, netNodes[i].y);
-        nCtx.lineTo(netNodes[j].x, netNodes[j].y);
-        nCtx.stroke();
-      }
-    }
+  nCtx.beginPath();
+  for (var e = 0; e < netEdges.length; e++) {
+    var na = netNodes[netEdges[e][0]], nb = netNodes[netEdges[e][1]];
+    nCtx.moveTo(na.x, na.y);
+    nCtx.lineTo(nb.x, nb.y);
   }
-  // Draw nodes
+  nCtx.stroke();
+  // Draw nodes in a single path
+  nCtx.fillStyle = 'rgba(232,48,48,' + (alpha + 0.06) + ')';
+  nCtx.beginPath();
   for (var n = 0; n < netNodes.length; n++) {
     var nd = netNodes[n];
     nd.pulse += dt * 0.002;
-    var glow = 0.3 + Math.sin(nd.pulse) * 0.2;
-    nCtx.fillStyle = 'rgba(232,48,48,' + (alpha + glow * 0.2) + ')';
-    nCtx.beginPath();
+    nCtx.moveTo(nd.x + nd.r, nd.y);
     nCtx.arc(nd.x, nd.y, nd.r, 0, Math.PI * 2);
-    nCtx.fill();
   }
-  // Subtle pulse on random connections
-  if (Math.random() < 0.01 + scanProgress * 0.02) {
-    var ai = Math.floor(Math.random() * netNodes.length);
-    var bi = ai;
-    while (bi === ai && netNodes.length > 1) bi = Math.floor(Math.random() * netNodes.length);
-    var na = netNodes[ai], nb = netNodes[bi];
-    var ddx = na.x - nb.x, ddy = na.y - nb.y;
-    if (Math.sqrt(ddx*ddx+ddy*ddy) < 220) {
-      nCtx.strokeStyle = 'rgba(255,60,60,0.25)';
-      nCtx.lineWidth = 1.5;
-      nCtx.beginPath(); nCtx.moveTo(na.x,na.y); nCtx.lineTo(nb.x,nb.y); nCtx.stroke();
-    }
-  }
+  nCtx.fill();
 }
 
 // ═══════════════════════════════════════════
@@ -476,22 +469,40 @@ function drawFlowStrings(dt) {
     }
 
     var charW = 9.5;
+    var cw = codeCanvas.width;
+    // First pass: draw all normal (state 0) chars batched as one string
+    var normalStr = '';
+    var normalStart = -1;
+    cCtx.fillStyle = 'rgba(180,40,40,' + fs.opacity + ')';
     for (var ci = 0; ci < fs.chars.length; ci++) {
       var ch = fs.chars[ci];
       var cx = fs.x + ci * charW;
-
-      // Skip if off screen
-      if (cx < -10 || cx > codeCanvas.width + 10) continue;
-      if (ch.ch === ' ') continue;
-
+      if (cx < -10 || cx > cw + 10 || ch.state !== 0) {
+        if (normalStr.length > 0) {
+          cCtx.fillText(normalStr, fs.x + normalStart * charW, fs.y);
+          normalStr = '';
+        }
+        normalStart = -1;
+        continue;
+      }
+      if (normalStart < 0) normalStart = ci;
+      normalStr += ch.ch;
+    }
+    if (normalStr.length > 0) {
+      cCtx.fillText(normalStr, fs.x + normalStart * charW, fs.y);
+    }
+    // Second pass: draw corrupting/dead chars individually
+    for (var ci = 0; ci < fs.chars.length; ci++) {
+      var ch = fs.chars[ci];
+      if (ch.state === 0) continue;
+      var cx = fs.x + ci * charW;
+      if (cx < -10 || cx > cw + 10 || ch.ch === ' ') continue;
       if (ch.state === 1) {
         ch.timer += dt * 0.001;
-        // Scramble characters while corrupting
         if (Math.random() < 0.2) {
           ch.ch = CRYPT_CHARS[Math.floor(Math.random() * CRYPT_CHARS.length)];
         }
         var corruptAlpha = (0.4 + Math.sin(ch.timer * 10) * 0.3) * fs.opacity * 6;
-        // Cycle through pink/yellow/green highlights like the Crawler
         var corruptHue = (ci * 37 + ch.timer * 200) % 3;
         if (corruptHue < 1) {
           cCtx.fillStyle = 'rgba(255,30,80,' + Math.min(corruptAlpha, 0.9) + ')';
@@ -505,10 +516,8 @@ function drawFlowStrings(dt) {
           ch.ch = ch.origCh;
           totalCorrupted++;
         }
-      } else if (ch.state === 2) {
-        cCtx.fillStyle = 'rgba(40,35,35,' + (fs.opacity * 2.5) + ')';
       } else {
-        cCtx.fillStyle = 'rgba(180,40,40,' + fs.opacity + ')';
+        cCtx.fillStyle = 'rgba(40,35,35,' + (fs.opacity * 2.5) + ')';
       }
       cCtx.fillText(ch.ch, cx, fs.y);
     }
@@ -846,7 +855,7 @@ var lCtx = logoCanvas.getContext('2d');
 var logoRotation = 0;
 var currentLogo = 0;
 var LOGO_COUNT = 6;
-var LOGO_SPIN_SPEED = 3; // radians per second
+var LOGO_SPIN_SPEED = 1.8; // radians per second
 var logoSpinning = true;
 
 // Helpers for equilateral triangle drawing

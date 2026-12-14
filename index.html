@@ -1105,7 +1105,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.85</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.86</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1893,6 +1893,25 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
           </div>
         </section>
 
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════
+         🛰 SC2ISP SCANS
+    ════════════════════════════════════ -->
+    <div class="op-group" id="opGrp-sc2isp">
+      <div class="op-group-header" onclick="opGrpToggle('sc2isp')">
+        <span>🛰</span><span>SC2ISP Scans</span>
+        <span class="op-grp-badge">ISP scan logs</span>
+        <span class="op-group-arrow" id="opGrpArr-sc2isp">▶</span>
+      </div>
+      <div class="op-group-body" id="opGrpBody-sc2isp">
+        <p style="font-size:.78rem;color:var(--dim);margin-bottom:12px">ISP scan results collected from SC2ISP. Shows device tag, ISP, IP, location and scan time.</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div id="opSc2ispCount" style="font:600 .9rem monospace;color:#f5c800">Total scans: —</div>
+          <button class="btn-sm" onclick="opLoadSc2isp()">↻ Refresh</button>
+        </div>
+        <div id="opSc2ispList" style="max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:.78rem;color:#ccc">Click refresh to load</div>
       </div>
     </div>
 
@@ -7347,6 +7366,68 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preven
   if(!wb||!wt)return;
   wb.addEventListener('click',function(){wt.style.display=wt.style.display==='none'?'block':'none';wb.textContent=wt.style.display==='none'?'why is this a button?':'hide explanation';});
 })();
+
+/* ── OPERATOR: SC2ISP SCANS ── */
+window.opLoadSc2isp=function(){
+  var list=document.getElementById('opSc2ispList');
+  var countEl=document.getElementById('opSc2ispCount');
+  if(!list)return;
+  list.innerHTML='Loading…';
+  // SC2ISP saves under {syncCode}/scans/{deviceTag} — scan all top-level keys for /scans/ children
+  fetch('https://device-scan-8898e-default-rtdb.firebaseio.com/.json?shallow=true').then(function(r){return r.json()}).then(function(topKeys){
+    if(!topKeys){list.innerHTML='No data found';countEl.textContent='Total scans: 0';return;}
+    var codes=Object.keys(topKeys).filter(function(k){return k.charAt(0)!=='_';});
+    var allScans=[];
+    var done=0;
+    if(codes.length===0){list.innerHTML='No scan data found';countEl.textContent='Total scans: 0';return;}
+    codes.forEach(function(code){
+      fetch('https://device-scan-8898e-default-rtdb.firebaseio.com/'+code+'/scans.json').then(function(r){return r.json()}).then(function(scans){
+        if(scans){
+          Object.keys(scans).forEach(function(tag){
+            var entries=scans[tag];
+            if(Array.isArray(entries)){
+              entries.forEach(function(e){
+                if(e&&e.type==='isp'){
+                  e._code=code;e._tag=tag;
+                  allScans.push(e);
+                }
+              });
+            }
+          });
+        }
+        done++;
+        if(done>=codes.length) renderSc2isp(allScans,list,countEl);
+      }).catch(function(){done++;if(done>=codes.length) renderSc2isp(allScans,list,countEl);});
+    });
+  }).catch(function(){list.innerHTML='Failed to load';});
+};
+function renderSc2isp(scans,list,countEl){
+  countEl.textContent='Total scans: '+scans.length;
+  if(scans.length===0){list.innerHTML='<div style="color:#666;text-align:center;padding:12px">No ISP scans found</div>';return;}
+  scans.sort(function(a,b){return new Date(b.time||0)-new Date(a.time||0);});
+  list.innerHTML=scans.slice(0,80).map(function(e){
+    var time=e.time?new Date(e.time).toLocaleString():'?';
+    var report=(e.report||'').replace(/</g,'&lt;');
+    // Extract key fields from report text
+    var ip='',isp='',city='';
+    var ipM=report.match(/IP:\s*([^\n]+)/i);if(ipM)ip=ipM[1].trim();
+    var ispM=report.match(/ISP:\s*([^\n]+)/i);if(ispM)isp=ispM[1].trim();
+    var cityM=report.match(/City:\s*([^\n]+)/i);if(cityM)city=cityM[1].trim();
+    return '<div style="padding:8px 10px;background:rgba(192,0,14,.06);border:1px solid rgba(192,0,14,.15);border-radius:7px">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">'
+      +'<span style="color:var(--amber);font-weight:700;font-size:.75rem">'+(e._tag||'?').replace(/</g,'&lt;')+'</span>'
+      +'<span style="color:#666;font-size:.68rem;white-space:nowrap">'+time+'</span></div>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:6px;font-size:.72rem">'
+      +(ip?'<span style="color:#ff6b6b">IP: '+ip+'</span>':'')
+      +(isp?'<span style="color:#ccc">ISP: '+isp+'</span>':'')
+      +(city?'<span style="color:#aaa">'+city+'</span>':'')
+      +'</div>'
+      +'<details style="margin-top:4px"><summary style="font-size:.68rem;color:#666;cursor:pointer">Full report</summary>'
+      +'<pre style="font-size:.65rem;color:#888;white-space:pre-wrap;margin:4px 0 0;max-height:200px;overflow-y:auto">'+report+'</pre></details>'
+      +'</div>';
+  }).join('');
+  if(scans.length>80)list.innerHTML+='<div style="color:#666;text-align:center;padding:6px;font-size:.7rem">showing 80/'+scans.length+'</div>';
+}
 
 /* ── OPERATOR: PETTED PURO ── */
 window.opLoadPets=function(){
