@@ -641,282 +641,151 @@ var LOGO_COUNT = 6;
 var LOGO_SPIN_SPEED = 3; // radians per second
 var logoSpinning = true;
 
-// Helper: draw a triangle path (equilateral-ish, pointing up)
-function triPath(ctx, cx, cy, s) {
-  var h = s * 0.866;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - h * 0.6);
-  ctx.lineTo(cx - s * 0.5, cy + h * 0.4);
-  ctx.lineTo(cx + s * 0.5, cy + h * 0.4);
-  ctx.closePath();
+// Helpers for equilateral triangle drawing
+var RED = '#ee1122';
+var DIM = '#991118';
+var DIMMER = '#661015';
+
+function triVerts(cx, cy, R) {
+  return { top:[cx,cy-R], bl:[cx-R*0.866,cy+R*0.5], br:[cx+R*0.866,cy+R*0.5] };
 }
+function triStroke(ctx, cx, cy, R, color, width) {
+  var v=triVerts(cx,cy,R);
+  ctx.beginPath(); ctx.moveTo(v.top[0],v.top[1]); ctx.lineTo(v.bl[0],v.bl[1]); ctx.lineTo(v.br[0],v.br[1]); ctx.closePath();
+  ctx.strokeStyle=color; ctx.lineWidth=width; ctx.stroke();
+}
+function triFill(ctx, cx, cy, R, color) {
+  var v=triVerts(cx,cy,R);
+  ctx.beginPath(); ctx.moveTo(v.top[0],v.top[1]); ctx.lineTo(v.bl[0],v.bl[1]); ctx.lineTo(v.br[0],v.br[1]); ctx.closePath();
+  ctx.fillStyle=color; ctx.fill();
+}
+function lerpPt(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; }
 
 function drawTriangle1(ctx, cx, cy, r) {
-  // Top-left: 3 nested triangles with slight offset/3D stacked, thick bright mid layer
-  var red = '#ee1122';
-  var dim = '#aa1118';
-  var s1 = r * 1.1;
-  // Outer — thin, slightly offset down-right
-  ctx.save();
-  ctx.translate(3, 3);
-  triPath(ctx, cx, cy, s1);
-  ctx.strokeStyle = dim; ctx.lineWidth = 1.2; ctx.stroke();
-  // Bottom edge thicker
-  ctx.beginPath();
-  var h1 = s1 * 0.866;
-  ctx.moveTo(cx - s1 * 0.5, cy + h1 * 0.4);
-  ctx.lineTo(cx + s1 * 0.5, cy + h1 * 0.4);
-  ctx.strokeStyle = dim; ctx.lineWidth = 2; ctx.stroke();
-  ctx.restore();
-  // Middle — thick bright red, main triangle
-  var s2 = r * 0.72;
-  triPath(ctx, cx, cy, s2);
-  ctx.strokeStyle = red; ctx.lineWidth = 3; ctx.stroke();
-  // Small HUD notches on left and right edges of middle triangle
-  var h2 = s2 * 0.866;
-  ctx.strokeStyle = red; ctx.lineWidth = 1.5;
-  // Left edge notch
-  var lx1 = cx - s2 * 0.22, ly1 = cy - h2 * 0.1;
-  ctx.beginPath(); ctx.moveTo(lx1 - 4, ly1); ctx.lineTo(lx1 + 4, ly1 - 3); ctx.stroke();
-  // Right edge notch
-  var rx1 = cx + s2 * 0.22, ry1 = cy - h2 * 0.1;
-  ctx.beginPath(); ctx.moveTo(rx1 - 4, ry1 - 3); ctx.lineTo(rx1 + 4, ry1); ctx.stroke();
-  // Inner — small outline triangle
-  var s3 = r * 0.3;
-  triPath(ctx, cx, cy + 4, s3);
-  ctx.strokeStyle = red; ctx.lineWidth = 1.2; ctx.stroke();
-  // Outer background — large thin frame behind all
-  var s0 = r * 1.3;
-  ctx.save(); ctx.translate(5, 5);
-  triPath(ctx, cx, cy, s0);
-  ctx.strokeStyle = 'rgba(170,17,24,0.5)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.restore();
+  // 3 nested offset-stacked triangles, notch marks between layers
+  var c=5; // center offset
+  triStroke(ctx,cx+6,cy+4,r*0.97,DIMMER,1.2);
+  var vb=triVerts(cx+6,cy+4,r*0.97);
+  ctx.beginPath();ctx.moveTo(vb.bl[0],vb.bl[1]);ctx.lineTo(vb.br[0],vb.br[1]);
+  ctx.strokeStyle=DIM;ctx.lineWidth=2.5;ctx.stroke();
+  triStroke(ctx,cx+2,cy+1,r*0.77,RED,3.5);
+  var vo=triVerts(cx+6,cy+4,r*0.97),vm=triVerts(cx+2,cy+1,r*0.77);
+  ctx.strokeStyle=DIM;ctx.lineWidth=1;
+  for(var i=0;i<2;i++){var t=0.35+i*0.18;
+    var po=lerpPt(vo.top,vo.bl,t),pm=lerpPt(vm.top,vm.bl,t);
+    ctx.beginPath();ctx.moveTo(po[0]+2,po[1]);ctx.lineTo(pm[0]-2,pm[1]);ctx.stroke();
+    po=lerpPt(vo.top,vo.br,t);pm=lerpPt(vm.top,vm.br,t);
+    ctx.beginPath();ctx.moveTo(po[0]-2,po[1]);ctx.lineTo(pm[0]+2,pm[1]);ctx.stroke();
+  }
+  triStroke(ctx,cx,cy+6,r*0.3,RED,1.5);
 }
 
 function drawTriangle2(ctx, cx, cy, r) {
-  // Top-middle: 2 concentric triangles, solid filled center, dashed details, corner notches
-  var red = '#ee1122';
-  var dim = '#aa1118';
-  // Outer triangle
-  var s1 = r * 1.2;
-  triPath(ctx, cx, cy, s1);
-  ctx.strokeStyle = dim; ctx.lineWidth = 1.2; ctx.stroke();
-  // Inner triangle — thicker bright
-  var s2 = r * 0.78;
-  triPath(ctx, cx, cy, s2);
-  ctx.strokeStyle = red; ctx.lineWidth = 2.5; ctx.stroke();
-  // Solid red filled center triangle
-  var s3 = r * 0.38;
-  triPath(ctx, cx, cy + 2, s3);
-  ctx.fillStyle = red; ctx.fill();
-  // Dashed horizontal lines between outer and inner (left side)
-  ctx.setLineDash([4, 3]);
-  ctx.strokeStyle = 'rgba(200,20,20,0.6)'; ctx.lineWidth = 1;
-  var h1 = s1 * 0.866; var h2 = s2 * 0.866;
-  // Left side dashes
-  ctx.beginPath();
-  ctx.moveTo(cx - s1 * 0.38, cy + h1 * 0.1);
-  ctx.lineTo(cx - s2 * 0.32, cy + h2 * 0.05);
-  ctx.stroke();
-  // Right side dashes
-  ctx.beginPath();
-  ctx.moveTo(cx + s1 * 0.38, cy + h1 * 0.1);
-  ctx.lineTo(cx + s2 * 0.32, cy + h2 * 0.05);
-  ctx.stroke();
+  // Outer thin, inner thick, solid center, dashed side lines, chevron top, corner marks
+  triStroke(ctx,cx,cy,r,DIM,1.3);
+  triStroke(ctx,cx,cy,r*0.68,RED,3);
+  triFill(ctx,cx,cy+4,r*0.34,RED);
+  var vo=triVerts(cx,cy,r),vi=triVerts(cx,cy,r*0.68);
+  ctx.setLineDash([4,3]);ctx.strokeStyle=DIM;ctx.lineWidth=1;
+  for(var i=0;i<3;i++){var t=0.3+i*0.15;
+    var po=lerpPt(vo.top,vo.bl,t),pi=lerpPt(vi.top,vi.bl,t);
+    ctx.beginPath();ctx.moveTo(po[0]+1,po[1]);ctx.lineTo(pi[0]-1,pi[1]);ctx.stroke();
+    po=lerpPt(vo.top,vo.br,t);pi=lerpPt(vi.top,vi.br,t);
+    ctx.beginPath();ctx.moveTo(po[0]-1,po[1]);ctx.lineTo(pi[0]+1,pi[1]);ctx.stroke();
+  }
   ctx.setLineDash([]);
-  // Corner bracket notches
-  ctx.strokeStyle = red; ctx.lineWidth = 1.5;
-  // Top vertex — small chevron
-  ctx.beginPath(); ctx.moveTo(cx - 5, cy - h1 * 0.6 - 6); ctx.lineTo(cx, cy - h1 * 0.6 - 10); ctx.lineTo(cx + 5, cy - h1 * 0.6 - 6); ctx.stroke();
-  // Bottom-left notch
-  var blx = cx - s1 * 0.5, bly = cy + h1 * 0.4;
-  ctx.beginPath(); ctx.moveTo(blx - 6, bly + 2); ctx.lineTo(blx, bly + 6); ctx.stroke();
-  // Bottom-right notch
-  var brx = cx + s1 * 0.5, bry = cy + h1 * 0.4;
-  ctx.beginPath(); ctx.moveTo(brx + 6, bry + 2); ctx.lineTo(brx, bry + 6); ctx.stroke();
+  ctx.strokeStyle=DIM;ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(cx-6,vo.top[1]+8);ctx.lineTo(cx,vo.top[1]-2);ctx.lineTo(cx+6,vo.top[1]+8);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx,vo.top[1]-5);ctx.lineTo(cx-3,vo.top[1]-1);ctx.lineTo(cx+3,vo.top[1]-1);ctx.closePath();ctx.fillStyle=RED;ctx.fill();
+  ctx.strokeStyle=DIM;ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(vo.bl[0]-6,vo.bl[1]-4);ctx.lineTo(vo.bl[0]+2,vo.bl[1]+6);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(vo.br[0]+6,vo.br[1]-4);ctx.lineTo(vo.br[0]-2,vo.br[1]+6);ctx.stroke();
 }
 
 function drawTriangle3(ctx, cx, cy, r) {
-  // Top-right: 2 concentric, solid center, angular bracket decorations at all 3 vertices, diamond shapes
-  var red = '#ee1122';
-  var dim = '#aa1118';
-  // Outer
-  var s1 = r * 1.2;
-  triPath(ctx, cx, cy, s1);
-  ctx.strokeStyle = dim; ctx.lineWidth = 1.2; ctx.stroke();
-  // Inner
-  var s2 = r * 0.72;
-  triPath(ctx, cx, cy, s2);
-  ctx.strokeStyle = red; ctx.lineWidth = 2.5; ctx.stroke();
-  // Solid center
-  var s3 = r * 0.32;
-  triPath(ctx, cx, cy + 2, s3);
-  ctx.fillStyle = red; ctx.fill();
-  // Angular bracket decorations at each vertex
-  var h1 = s1 * 0.866;
-  ctx.strokeStyle = red; ctx.lineWidth = 1.5;
-  // Top vertex — V bracket pointing up
-  ctx.beginPath(); ctx.moveTo(cx - 8, cy - h1 * 0.6 + 2); ctx.lineTo(cx, cy - h1 * 0.6 - 10); ctx.lineTo(cx + 8, cy - h1 * 0.6 + 2); ctx.stroke();
-  // Small diamond at top
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - h1 * 0.6 - 14); ctx.lineTo(cx + 3, cy - h1 * 0.6 - 11);
-  ctx.lineTo(cx, cy - h1 * 0.6 - 8); ctx.lineTo(cx - 3, cy - h1 * 0.6 - 11); ctx.closePath();
-  ctx.fillStyle = red; ctx.fill();
-  // Bottom-left vertex — bracket extending left-down
-  var blx = cx - s1 * 0.5, bly = cy + h1 * 0.4;
-  ctx.beginPath(); ctx.moveTo(blx + 6, bly - 6); ctx.lineTo(blx - 4, bly + 2); ctx.lineTo(blx + 2, bly + 10); ctx.stroke();
-  // Small diamond bottom-left
-  ctx.beginPath();
-  ctx.moveTo(blx - 8, bly + 4); ctx.lineTo(blx - 5, bly + 7);
-  ctx.lineTo(blx - 8, bly + 10); ctx.lineTo(blx - 11, bly + 7); ctx.closePath();
-  ctx.fill();
-  // Bottom-right vertex — bracket extending right-down
-  var brx = cx + s1 * 0.5, bry = cy + h1 * 0.4;
-  ctx.beginPath(); ctx.moveTo(brx - 6, bry - 6); ctx.lineTo(brx + 4, bry + 2); ctx.lineTo(brx - 2, bry + 10); ctx.stroke();
-  // Small diamond bottom-right
-  ctx.beginPath();
-  ctx.moveTo(brx + 8, bry + 4); ctx.lineTo(brx + 11, bry + 7);
-  ctx.lineTo(brx + 8, bry + 10); ctx.lineTo(brx + 5, bry + 7); ctx.closePath();
-  ctx.fill();
+  // Outer thin, inner thick, solid center, V-brackets + diamonds at all 3 vertices
+  triStroke(ctx,cx,cy,r,DIM,1.3);
+  triStroke(ctx,cx,cy,r*0.67,RED,2.8);
+  triFill(ctx,cx,cy+3,r*0.27,RED);
+  var vo=triVerts(cx,cy,r);
+  ctx.strokeStyle=RED;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(cx-10,vo.top[1]+6);ctx.lineTo(cx,vo.top[1]-8);ctx.lineTo(cx+10,vo.top[1]+6);ctx.stroke();
+  ctx.fillStyle=RED;
+  ctx.beginPath();ctx.moveTo(cx,vo.top[1]-14);ctx.lineTo(cx+4,vo.top[1]-10);ctx.lineTo(cx,vo.top[1]-6);ctx.lineTo(cx-4,vo.top[1]-10);ctx.closePath();ctx.fill();
+  var bl=vo.bl;
+  ctx.strokeStyle=RED;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(bl[0]+8,bl[1]-8);ctx.lineTo(bl[0]-6,bl[1]+2);ctx.lineTo(bl[0]+4,bl[1]+10);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bl[0]-10,bl[1]+2);ctx.lineTo(bl[0]-6,bl[1]+6);ctx.lineTo(bl[0]-10,bl[1]+10);ctx.lineTo(bl[0]-14,bl[1]+6);ctx.closePath();ctx.fill();
+  var br=vo.br;
+  ctx.beginPath();ctx.moveTo(br[0]-8,br[1]-8);ctx.lineTo(br[0]+6,br[1]+2);ctx.lineTo(br[0]-4,br[1]+10);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(br[0]+10,br[1]+2);ctx.lineTo(br[0]+14,br[1]+6);ctx.lineTo(br[0]+10,br[1]+10);ctx.lineTo(br[0]+6,br[1]+6);ctx.closePath();ctx.fill();
 }
 
 function drawTriangle4(ctx, cx, cy, r) {
-  // Bottom-left: 3 nested offset/stacked triangles (like #1), thick mid, small inner, rectangular bars bottom-left
-  var red = '#ee1122';
-  var dim = '#aa1118';
-  // Outermost — thin, offset
-  var s0 = r * 1.3;
-  ctx.save(); ctx.translate(4, 4);
-  triPath(ctx, cx, cy, s0);
-  ctx.strokeStyle = 'rgba(170,17,24,0.5)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.restore();
-  // Outer
-  var s1 = r * 1.1;
-  ctx.save(); ctx.translate(2, 2);
-  triPath(ctx, cx, cy, s1);
-  ctx.strokeStyle = dim; ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.restore();
-  // Middle — thick bright
-  var s2 = r * 0.72;
-  triPath(ctx, cx, cy, s2);
-  ctx.strokeStyle = red; ctx.lineWidth = 3; ctx.stroke();
-  // Inner — small outline
-  var s3 = r * 0.3;
-  triPath(ctx, cx, cy + 4, s3);
-  ctx.strokeStyle = red; ctx.lineWidth = 1.2; ctx.stroke();
-  // Rectangular data bars bottom-left (like readout indicators)
-  var h1 = s1 * 0.866;
-  var bx = cx - s1 * 0.5 - 4, by = cy + h1 * 0.4 - 2;
-  ctx.fillStyle = red;
-  ctx.fillRect(bx - 18, by - 10, 5, 3);
-  ctx.fillRect(bx - 12, by - 10, 5, 3);
-  ctx.fillRect(bx - 6, by - 10, 5, 3);
-  ctx.fillRect(bx, by - 10, 5, 3);
-  ctx.fillRect(bx - 18, by - 5, 8, 3);
-  ctx.fillRect(bx - 8, by - 5, 8, 3);
+  // Same as #1 stacked offset, but with data bar rectangles at bottom-left
+  triStroke(ctx,cx+6,cy+4,r*0.97,DIMMER,1.2);
+  var vb=triVerts(cx+6,cy+4,r*0.97);
+  ctx.beginPath();ctx.moveTo(vb.bl[0],vb.bl[1]);ctx.lineTo(vb.br[0],vb.br[1]);ctx.strokeStyle=DIM;ctx.lineWidth=2.5;ctx.stroke();
+  triStroke(ctx,cx+2,cy+1,r*0.77,RED,3.5);
+  var vo=triVerts(cx+6,cy+4,r*0.97),vm=triVerts(cx+2,cy+1,r*0.77);
+  ctx.strokeStyle=DIM;ctx.lineWidth=1;
+  for(var i=0;i<2;i++){var t=0.35+i*0.18;
+    var po=lerpPt(vo.top,vo.bl,t),pm=lerpPt(vm.top,vm.bl,t);
+    ctx.beginPath();ctx.moveTo(po[0]+2,po[1]);ctx.lineTo(pm[0]-2,pm[1]);ctx.stroke();
+    po=lerpPt(vo.top,vo.br,t);pm=lerpPt(vm.top,vm.br,t);
+    ctx.beginPath();ctx.moveTo(po[0]-2,po[1]);ctx.lineTo(pm[0]+2,pm[1]);ctx.stroke();
+  }
+  triStroke(ctx,cx,cy+6,r*0.3,RED,1.5);
+  var blv=triVerts(cx+2,cy+1,r*0.77);
+  var bx=blv.bl[0]-8, by=blv.bl[1]+8;
+  ctx.fillStyle=RED;
+  for(var i=0;i<5;i++){ctx.fillRect(bx+i*7,by,5,4);}
 }
 
 function drawTriangle5(ctx, cx, cy, r) {
-  // Bottom-middle: broken/aggressive/fragmented triangle, asymmetric, solid red accent shapes
-  var red = '#ee1122';
-  var dim = '#aa1118';
-  var h = r * 0.866;
-  // Outer fragmented shape — left side
-  ctx.strokeStyle = red; ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(cx - 4, cy - r * 0.65);
-  ctx.lineTo(cx - r * 0.85, cy + h * 0.35);
-  ctx.lineTo(cx - r * 0.15, cy + h * 0.35);
-  ctx.stroke();
-  // Right side — offset, broken feel
-  ctx.beginPath();
-  ctx.moveTo(cx + 4, cy - r * 0.6);
-  ctx.lineTo(cx + r * 0.9, cy + h * 0.3);
-  ctx.lineTo(cx + r * 0.2, cy + h * 0.4);
-  ctx.stroke();
-  // Additional angular shard top-right
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(cx + r * 0.2, cy - r * 0.3);
-  ctx.lineTo(cx + r * 0.65, cy + h * 0.05);
-  ctx.lineTo(cx + r * 0.9, cy + h * 0.3);
-  ctx.stroke();
-  // Inner broken triangle
-  ctx.strokeStyle = dim; ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(cx - 2, cy - r * 0.3);
-  ctx.lineTo(cx - r * 0.45, cy + h * 0.2);
-  ctx.lineTo(cx + r * 0.1, cy + h * 0.25);
-  ctx.closePath();
-  ctx.stroke();
-  // Solid red parallelogram accent — left side
-  ctx.fillStyle = red;
-  ctx.beginPath();
-  ctx.moveTo(cx - r * 0.65, cy + h * 0.0);
-  ctx.lineTo(cx - r * 0.5, cy + h * 0.25);
-  ctx.lineTo(cx - r * 0.3, cy + h * 0.15);
-  ctx.lineTo(cx - r * 0.45, cy - h * 0.1);
-  ctx.closePath();
-  ctx.fill();
-  // Small solid red triangle — right side
-  ctx.beginPath();
-  ctx.moveTo(cx + r * 0.5, cy + h * 0.15);
-  ctx.lineTo(cx + r * 0.35, cy + h * 0.35);
-  ctx.lineTo(cx + r * 0.65, cy + h * 0.35);
-  ctx.closePath();
-  ctx.fill();
+  // Broken/fragmented/aggressive triangle, parallelogram accent left, small tri right
+  ctx.strokeStyle=RED;ctx.lineWidth=2.2;
+  ctx.beginPath();ctx.moveTo(cx-8,cy-r*0.72);ctx.lineTo(cx-r*0.9,cy+r*0.47);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx-r*0.9,cy+r*0.47);ctx.lineTo(cx-r*0.25,cy+r*0.52);ctx.stroke();
+  ctx.lineWidth=1.8;
+  ctx.beginPath();ctx.moveTo(cx+2,cy-r*0.67);ctx.lineTo(cx+r*0.4,cy-r*0.25);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx+r*0.4,cy-r*0.25);ctx.lineTo(cx+r*0.95,cy+r*0.37);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx+r*0.95,cy+r*0.37);ctx.lineTo(cx+r*0.22,cy+r*0.55);ctx.stroke();
+  ctx.strokeStyle=DIM;ctx.lineWidth=1.3;
+  ctx.beginPath();ctx.moveTo(cx+r*0.4,cy-r*0.25);ctx.lineTo(cx+r*0.72,cy+r*0.1);ctx.lineTo(cx+r*0.95,cy+r*0.37);ctx.stroke();
+  ctx.strokeStyle=DIM;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(cx-4,cy-r*0.35);ctx.lineTo(cx-r*0.52,cy+r*0.27);ctx.lineTo(cx+r*0.12,cy+r*0.35);ctx.closePath();ctx.stroke();
+  ctx.strokeStyle=DIMMER;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(cx+r*0.17,cy-r*0.12);ctx.lineTo(cx+r*0.6,cy+r*0.22);ctx.stroke();
+  ctx.fillStyle=RED;
+  ctx.beginPath();ctx.moveTo(cx-r*0.65,cy+r*0.02);ctx.lineTo(cx-r*0.47,cy+r*0.37);ctx.lineTo(cx-r*0.22,cy+r*0.25);ctx.lineTo(cx-r*0.4,cy-r*0.1);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(cx+r*0.55,cy+r*0.2);ctx.lineTo(cx+r*0.37,cy+r*0.5);ctx.lineTo(cx+r*0.75,cy+r*0.45);ctx.closePath();ctx.fill();
 }
 
 function drawTriangle6(ctx, cx, cy, r) {
-  // Bottom-right: pyramid/architectural, solid red triangle at top, horizontal tiers, base pedestal, data bars
-  var red = '#ee1122';
-  var dim = '#aa1118';
-  // Main outer triangle
-  var s1 = r * 1.2;
-  triPath(ctx, cx, cy, s1);
-  ctx.strokeStyle = dim; ctx.lineWidth = 1.2; ctx.stroke();
-  // Solid red triangle at top portion
-  var s3 = r * 0.4;
-  var h1 = s1 * 0.866;
-  triPath(ctx, cx, cy - h1 * 0.12, s3);
-  ctx.fillStyle = red; ctx.fill();
-  // Horizontal tier/shelf lines — pyramid steps at the lower half
-  ctx.strokeStyle = dim; ctx.lineWidth = 1;
-  var tiers = 3;
-  for (var t = 0; t < tiers; t++) {
-    var frac = 0.45 + t * 0.18;
-    var ty = cy - h1 * 0.6 + (h1) * frac;
-    var halfW = s1 * 0.5 * frac;
-    ctx.beginPath();
-    ctx.moveTo(cx - halfW, ty);
-    ctx.lineTo(cx + halfW, ty);
-    ctx.stroke();
+  // Pyramid, solid red top triangle, tier lines, dashed sides, base pedestal, data bars
+  triStroke(ctx,cx,cy,r,DIM,1.3);
+  var vo=triVerts(cx,cy,r);
+  triFill(ctx,cx,cy-r*0.32,r*0.32,RED);
+  ctx.strokeStyle=DIM;ctx.lineWidth=1;
+  for(var t=0;t<3;t++){
+    var frac=0.42+t*0.17;
+    var ty=vo.top[1]+(vo.bl[1]-vo.top[1])*frac;
+    var w=(vo.br[0]-vo.bl[0])*frac;
+    ctx.beginPath();ctx.moveTo(cx-w*0.5,ty);ctx.lineTo(cx+w*0.5,ty);ctx.stroke();
   }
-  // Dashed side accents
-  ctx.setLineDash([3, 3]);
-  ctx.strokeStyle = 'rgba(200,20,20,0.5)'; ctx.lineWidth = 1;
-  // Left side dash
-  ctx.beginPath();
-  ctx.moveTo(cx - s1 * 0.32, cy + h1 * 0.05);
-  ctx.lineTo(cx - s1 * 0.42, cy + h1 * 0.25);
-  ctx.stroke();
-  // Right side dash
-  ctx.beginPath();
-  ctx.moveTo(cx + s1 * 0.32, cy + h1 * 0.05);
-  ctx.lineTo(cx + s1 * 0.42, cy + h1 * 0.25);
-  ctx.stroke();
+  ctx.setLineDash([4,4]);ctx.strokeStyle=DIM;ctx.lineWidth=1;
+  var pl1=lerpPt(vo.top,vo.bl,0.5),pl2=lerpPt(vo.top,vo.bl,0.72);
+  ctx.beginPath();ctx.moveTo(pl1[0]+4,pl1[1]);ctx.lineTo(pl2[0]+4,pl2[1]);ctx.stroke();
+  var pr1=lerpPt(vo.top,vo.br,0.5),pr2=lerpPt(vo.top,vo.br,0.72);
+  ctx.beginPath();ctx.moveTo(pr1[0]-4,pr1[1]);ctx.lineTo(pr2[0]-4,pr2[1]);ctx.stroke();
   ctx.setLineDash([]);
-  // Base pedestal/platform rectangle
-  var by = cy + h1 * 0.4;
-  ctx.strokeStyle = dim; ctx.lineWidth = 1.2;
-  ctx.strokeRect(cx - r * 0.35, by - 2, r * 0.7, 8);
-  // Small vertical data bars bottom-right
-  ctx.fillStyle = red;
-  var bx = cx + r * 0.45;
-  for (var b = 0; b < 5; b++) {
-    var bh = 4 + Math.floor(b * 1.5);
-    ctx.fillRect(bx + b * 4, by + 10 - bh, 2.5, bh);
-  }
+  var by=vo.bl[1]-2;
+  ctx.strokeStyle=DIM;ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(cx-34,by);ctx.lineTo(cx-28,by-10);ctx.lineTo(cx+28,by-10);ctx.lineTo(cx+34,by);ctx.closePath();ctx.stroke();
+  ctx.fillStyle=RED;
+  var dbx=cx+34,dby=by+6;
+  for(var i=0;i<6;i++){var bht=3+i*1.2;ctx.fillRect(dbx+i*4.5,dby-bht,3,bht);}
 }
 
 var logoDrawFuncs = [drawTriangle1, drawTriangle2, drawTriangle3, drawTriangle4, drawTriangle5, drawTriangle6];
