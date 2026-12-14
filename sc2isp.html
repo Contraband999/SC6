@@ -100,6 +100,22 @@ var toastWrap = document.getElementById('toastWrap');
 var collectedData = {};
 var scanProgress = 0;
 
+function playDeepBeep() {
+  try {
+    var ac = new (window.AudioContext || window.webkitAudioContext)();
+    var osc = ac.createOscillator();
+    var gain = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 85;
+    gain.gain.setValueAtTime(0.6, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ac.currentTime + 1.2);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(ac.currentTime);
+    osc.stop(ac.currentTime + 1.2);
+  } catch(e) {}
+}
+
 function toast(msg, icon) {
   var t = document.createElement('div');
   t.className = 'toast';
@@ -541,11 +557,8 @@ function runScan() {
 
   var t0 = performance.now(), lastStep = -1;
   var toastQueue = [
-    [20, 'DNS resolver intercepted', '>'],
-    [35, 'ISP metadata extracted', '#'],
-    [50, 'IP configuration captured', '@'],
-    [65, 'Route topology mapped', '~'],
-    [80, 'ISP signature locked', '+'],
+    [30, 'ISP metadata extracted', '#'],
+    [70, 'Route topology mapped', '~'],
     [92, 'Payload encrypted', '*']
   ];
   var toastFired = {};
@@ -612,22 +625,19 @@ function onScanComplete() {
   loadScreen.style.display = 'none';
   flashOverlay.classList.add('show');
 
-  toast('Process completed', '>');
-  toast('ISP data saved', '+');
-  setTimeout(function() { toast('IP logged', '#'); }, 600);
-  setTimeout(function() { toast('Report encrypted', '*'); }, 1200);
+  playDeepBeep();
+  toast('Scan complete — data synced', '>');
 
   setTimeout(function() {
     buildReportText();
     saveToDevPanel();
-    toast('Data synced to panel', '~');
-  }, 1800);
+  }, 800);
 
   setTimeout(function() {
     flashOverlay.classList.remove('show');
     flashOverlay.style.display = 'none';
     doneScreen.classList.add('show');
-  }, 3500);
+  }, 2500);
 }
 
 // ═══════════════════════════════════════════
