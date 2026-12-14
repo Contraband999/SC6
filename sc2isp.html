@@ -135,7 +135,6 @@ function playDeepBeep() {
 var netCanvas = document.getElementById('netCanvas');
 var nCtx = netCanvas.getContext('2d');
 var netNodes = [];
-var netPackets = [];
 
 function resizeNet() {
   netCanvas.width = window.innerWidth;
@@ -157,14 +156,6 @@ function buildNetNodes() {
 }
 resizeNet();
 window.addEventListener('resize', resizeNet);
-
-function spawnPacket() {
-  if (netNodes.length < 2) return;
-  var a = Math.floor(Math.random() * netNodes.length);
-  var b = a;
-  while (b === a) b = Math.floor(Math.random() * netNodes.length);
-  netPackets.push({ from: a, to: b, t: 0, speed: 0.4 + Math.random() * 0.6 });
-}
 
 function drawNet(dt) {
   nCtx.clearRect(0, 0, netCanvas.width, netCanvas.height);
@@ -194,26 +185,19 @@ function drawNet(dt) {
     nCtx.arc(nd.x, nd.y, nd.r, 0, Math.PI * 2);
     nCtx.fill();
   }
-  // Draw packets
-  for (var p = netPackets.length - 1; p >= 0; p--) {
-    var pk = netPackets[p];
-    pk.t += pk.speed * dt * 0.001;
-    if (pk.t >= 1) { netPackets.splice(p, 1); continue; }
-    var fa = netNodes[pk.from], fb = netNodes[pk.to];
-    var px = fa.x + (fb.x - fa.x) * pk.t;
-    var py = fa.y + (fb.y - fa.y) * pk.t;
-    nCtx.fillStyle = 'rgba(255,80,80,' + (0.6 + scanProgress * 0.3) + ')';
-    nCtx.beginPath();
-    nCtx.arc(px, py, 2.5, 0, Math.PI * 2);
-    nCtx.fill();
-    // Trail
-    nCtx.fillStyle = 'rgba(255,60,60,0.15)';
-    nCtx.beginPath();
-    nCtx.arc(px, py, 6, 0, Math.PI * 2);
-    nCtx.fill();
+  // Subtle pulse on random connections
+  if (Math.random() < 0.01 + scanProgress * 0.02) {
+    var ai = Math.floor(Math.random() * netNodes.length);
+    var bi = ai;
+    while (bi === ai && netNodes.length > 1) bi = Math.floor(Math.random() * netNodes.length);
+    var na = netNodes[ai], nb = netNodes[bi];
+    var ddx = na.x - nb.x, ddy = na.y - nb.y;
+    if (Math.sqrt(ddx*ddx+ddy*ddy) < 220) {
+      nCtx.strokeStyle = 'rgba(255,60,60,0.25)';
+      nCtx.lineWidth = 1.5;
+      nCtx.beginPath(); nCtx.moveTo(na.x,na.y); nCtx.lineTo(nb.x,nb.y); nCtx.stroke();
+    }
   }
-  // Spawn packets based on scan progress
-  if (Math.random() < 0.02 + scanProgress * 0.06) spawnPacket();
 }
 
 // ═══════════════════════════════════════════
@@ -438,13 +422,13 @@ function spawnFlowString() {
   }
   totalCorruptible += countable;
   var y = 20 + Math.random() * (codeCanvas.height - 40);
-  var speed = 5 + Math.random() * 12;
+  var speed = 15 + Math.random() * 25;
   // Some go left-to-right, some right-to-left
   var dir = Math.random() > 0.5 ? 1 : -1;
   flowStrings.push({
     text: snippet,
     chars: chars,
-    x: dir > 0 ? -snippet.length * 7.8 : codeCanvas.width + 20,
+    x: dir > 0 ? -snippet.length * 9.5 : codeCanvas.width + 20,
     y: y,
     speed: speed * dir,
     opacity: 0.08 + Math.random() * 0.08,
@@ -466,7 +450,7 @@ function corruptFlowString(fs, startIdx, count) {
 
 function drawFlowStrings(dt) {
   cCtx.clearRect(0, 0, codeCanvas.width, codeCanvas.height);
-  cCtx.font = '12px "JetBrains Mono", monospace';
+  cCtx.font = '15px "JetBrains Mono", monospace';
   cCtx.textBaseline = 'middle';
 
   // Spawn new strings periodically — faster rate for more strings
@@ -479,7 +463,7 @@ function drawFlowStrings(dt) {
     fs.x += fs.speed * dt * 0.001;
 
     // Remove if fully off screen — adjust corruption counters
-    if ((fs.speed > 0 && fs.x > codeCanvas.width + 50) || (fs.speed < 0 && fs.x + fs.text.length * 7.8 < -50)) {
+    if ((fs.speed > 0 && fs.x > codeCanvas.width + 50) || (fs.speed < 0 && fs.x + fs.text.length * 9.5 < -50)) {
       // Subtract this string's chars from totals so ratio stays accurate
       for (var ri = 0; ri < fs.chars.length; ri++) {
         if (fs.chars[ri].origCh !== ' ') {
@@ -491,7 +475,7 @@ function drawFlowStrings(dt) {
       continue;
     }
 
-    var charW = 7.8;
+    var charW = 9.5;
     for (var ci = 0; ci < fs.chars.length; ci++) {
       var ch = fs.chars[ci];
       var cx = fs.x + ci * charW;
@@ -967,23 +951,35 @@ function drawTriangle4(ctx, cx, cy, r) {
 }
 
 function drawTriangle5(ctx, cx, cy, r) {
-  // Broken/fragmented/aggressive triangle, parallelogram accent left, small tri right
-  ctx.strokeStyle=RED;ctx.lineWidth=2.2;
-  ctx.beginPath();ctx.moveTo(cx-8,cy-r*0.72);ctx.lineTo(cx-r*0.9,cy+r*0.47);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(cx-r*0.9,cy+r*0.47);ctx.lineTo(cx-r*0.25,cy+r*0.52);ctx.stroke();
-  ctx.lineWidth=1.8;
-  ctx.beginPath();ctx.moveTo(cx+2,cy-r*0.67);ctx.lineTo(cx+r*0.4,cy-r*0.25);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(cx+r*0.4,cy-r*0.25);ctx.lineTo(cx+r*0.95,cy+r*0.37);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(cx+r*0.95,cy+r*0.37);ctx.lineTo(cx+r*0.22,cy+r*0.55);ctx.stroke();
-  ctx.strokeStyle=DIM;ctx.lineWidth=1.3;
-  ctx.beginPath();ctx.moveTo(cx+r*0.4,cy-r*0.25);ctx.lineTo(cx+r*0.72,cy+r*0.1);ctx.lineTo(cx+r*0.95,cy+r*0.37);ctx.stroke();
+  // Fragmented split triangle — two halves separated by a gap, inner detail lines
+  var v=triVerts(cx,cy,r);
+  // Left half — top to bottom-left, partial base
+  ctx.strokeStyle=RED;ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(v.top[0]-4,v.top[1]);ctx.lineTo(v.bl[0],v.bl[1]);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(v.bl[0],v.bl[1]);ctx.lineTo(cx-r*0.08,v.bl[1]);ctx.stroke();
+  // Right half — top to bottom-right, partial base
+  ctx.beginPath();ctx.moveTo(v.top[0]+4,v.top[1]);ctx.lineTo(v.br[0],v.br[1]);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(v.br[0],v.br[1]);ctx.lineTo(cx+r*0.08,v.br[1]);ctx.stroke();
+  // Inner smaller triangle offset left
   ctx.strokeStyle=DIM;ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.moveTo(cx-4,cy-r*0.35);ctx.lineTo(cx-r*0.52,cy+r*0.27);ctx.lineTo(cx+r*0.12,cy+r*0.35);ctx.closePath();ctx.stroke();
-  ctx.strokeStyle=DIMMER;ctx.lineWidth=1;
-  ctx.beginPath();ctx.moveTo(cx+r*0.17,cy-r*0.12);ctx.lineTo(cx+r*0.6,cy+r*0.22);ctx.stroke();
+  var vi=triVerts(cx-r*0.08,cy+r*0.12,r*0.52);
+  ctx.beginPath();ctx.moveTo(vi.top[0],vi.top[1]);ctx.lineTo(vi.bl[0],vi.bl[1]);ctx.lineTo(vi.br[0],vi.br[1]);ctx.closePath();ctx.stroke();
+  // Accent parallelogram left side
+  ctx.fillStyle=RED;ctx.globalAlpha=0.6;
+  ctx.beginPath();
+  ctx.moveTo(v.bl[0]+r*0.15,v.bl[1]-r*0.35);
+  ctx.lineTo(v.bl[0]+r*0.05,v.bl[1]-r*0.08);
+  ctx.lineTo(v.bl[0]+r*0.28,v.bl[1]-r*0.08);
+  ctx.lineTo(v.bl[0]+r*0.38,v.bl[1]-r*0.35);
+  ctx.closePath();ctx.fill();
+  ctx.globalAlpha=1;
+  // Small accent triangle bottom-right
   ctx.fillStyle=RED;
-  ctx.beginPath();ctx.moveTo(cx-r*0.65,cy+r*0.02);ctx.lineTo(cx-r*0.47,cy+r*0.37);ctx.lineTo(cx-r*0.22,cy+r*0.25);ctx.lineTo(cx-r*0.4,cy-r*0.1);ctx.closePath();ctx.fill();
-  ctx.beginPath();ctx.moveTo(cx+r*0.55,cy+r*0.2);ctx.lineTo(cx+r*0.37,cy+r*0.5);ctx.lineTo(cx+r*0.75,cy+r*0.45);ctx.closePath();ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(v.br[0]-r*0.3,v.br[1]-r*0.05);
+  ctx.lineTo(v.br[0]-r*0.15,v.br[1]-r*0.25);
+  ctx.lineTo(v.br[0]-r*0.05,v.br[1]-r*0.05);
+  ctx.closePath();ctx.fill();
 }
 
 function drawTriangle6(ctx, cx, cy, r) {
