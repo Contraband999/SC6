@@ -8,39 +8,40 @@
 *{margin:0;padding:0;box-sizing:border-box}
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
 :root{
-  --gold:#e8b830;--gold2:#c49a1c;--gold3:#ffd54f;--dark:#0a0a0f;--dark2:#111118;
+  --red:#e83030;--red2:#c41c1c;--red3:#ff4f4f;--bright:#ff6b6b;
+  --dark:#0a0a0f;--dark2:#111118;
   --ink:#e8e8f0;--dim:rgba(232,232,240,.65);--faint:rgba(232,232,240,.12);
 }
 html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-family:'Inter',system-ui,sans-serif;color:var(--ink)}
-.appwin{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#15151f 0%,#0a0a0f 70%);overflow:hidden}
+.appwin{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#1f1015 0%,#0a0a0f 70%);overflow:hidden}
 .noise{position:fixed;inset:0;opacity:.03;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");pointer-events:none;z-index:999}
 .dyn-light{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity .4s}
 .dyn-light.on{opacity:1}
-#loadScreen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}
-#lockCanvas{width:320px;height:360px}
-#cryptText{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--gold);letter-spacing:2px;text-align:center;min-height:20px;opacity:.8}
+#loadScreen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+#lockCanvas{width:min(280px,65vw);height:min(280px,65vw)}
+#cryptText{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--red3);letter-spacing:2px;text-align:center;min-height:20px;opacity:.8}
 #statusText{font-family:'Inter',sans-serif;font-size:14px;font-weight:500;color:var(--dim);text-align:center;min-height:20px;letter-spacing:.5px}
-.bar-wrap{width:min(340px,80vw);height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;position:relative}
-.bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--gold2),var(--gold),var(--gold3));border-radius:3px;transition:width .15s linear;box-shadow:0 0 12px rgba(232,184,48,.4)}
-.bar-pct{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--gold);margin-top:6px;text-align:center}
+.bar-wrap{width:min(300px,75vw);height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;position:relative}
+.bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--red2),var(--red),var(--red3));border-radius:3px;transition:width .15s linear;box-shadow:0 0 12px rgba(232,48,48,.4)}
+.bar-pct{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--red3);margin-top:4px;text-align:center}
 #flashOverlay{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:rgba(10,10,15,.95)}
 #flashOverlay.show{display:flex}
-#flashText{font-family:'Inter',sans-serif;font-size:clamp(28px,6vw,48px);font-weight:700;color:var(--gold);text-shadow:0 0 40px rgba(232,184,48,.6),0 0 80px rgba(232,184,48,.3);letter-spacing:4px;opacity:0;transform:scale(.8);animation:flashIn .6s ease-out forwards}
+#flashText{font-family:'Inter',sans-serif;font-size:clamp(28px,6vw,48px);font-weight:700;color:var(--red3);text-shadow:0 0 40px rgba(232,48,48,.6),0 0 80px rgba(232,48,48,.3);letter-spacing:4px;opacity:0;transform:scale(.8);animation:flashIn .6s ease-out forwards}
 #flashSub{font-size:14px;color:var(--dim);opacity:0;animation:fadeUp .5s ease-out .4s forwards}
 @keyframes flashIn{to{opacity:1;transform:scale(1)}}
 @keyframes fadeUp{to{opacity:1}}
 #doneScreen{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px}
 #doneScreen.show{display:flex}
 #doneIcon{font-size:64px;opacity:0;transform:scale(0);animation:popIn .5s cubic-bezier(.175,.885,.32,1.275) forwards}
-#doneLabel{font-family:'Inter',sans-serif;font-size:18px;font-weight:600;color:var(--gold);letter-spacing:1px;opacity:0;animation:fadeUp .4s ease-out .3s forwards}
+#doneLabel{font-family:'Inter',sans-serif;font-size:18px;font-weight:600;color:var(--red3);letter-spacing:1px;opacity:0;animation:fadeUp .4s ease-out .3s forwards}
 #doneSub{font-size:13px;color:var(--dim);opacity:0;animation:fadeUp .4s ease-out .5s forwards}
 @keyframes popIn{to{opacity:1;transform:scale(1)}}
 #toastWrap{position:fixed;top:20px;right:20px;z-index:50;display:flex;flex-direction:column;gap:8px}
-.toast{font-family:'JetBrains Mono',monospace;font-size:12px;padding:10px 16px;border-radius:8px;background:rgba(10,10,15,.9);border:1px solid var(--faint);color:var(--ink);opacity:0;transform:translateX(30px);animation:toastIn .3s ease-out forwards;display:flex;align-items:center;gap:8px;backdrop-filter:blur(12px)}
+.toast{font-family:'JetBrains Mono',monospace;font-size:12px;padding:10px 16px;border-radius:8px;background:rgba(10,10,15,.9);border:1px solid rgba(232,48,48,.2);color:var(--ink);opacity:0;transform:translateX(30px);animation:toastIn .3s ease-out forwards;display:flex;align-items:center;gap:8px;backdrop-filter:blur(12px)}
 .toast .icon{font-size:14px}
 @keyframes toastIn{to{opacity:1;transform:translateX(0)}}
 @keyframes toastOut{to{opacity:0;transform:translateX(30px)}}
-.scan-line{position:fixed;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:0;z-index:5;pointer-events:none}
+.scan-line{position:fixed;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--red),transparent);opacity:0;z-index:5;pointer-events:none}
 .scan-line.active{animation:scanDown 2.5s linear infinite}
 @keyframes scanDown{0%{top:-2px;opacity:0}10%{opacity:.4}90%{opacity:.4}100%{top:100%;opacity:0}}
 #particleCanvas{position:fixed;inset:0;z-index:2;pointer-events:none}
@@ -54,7 +55,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-fam
   <canvas id="particleCanvas"></canvas>
 
   <div id="loadScreen">
-    <canvas id="lockCanvas" width="640" height="720"></canvas>
+    <canvas id="lockCanvas" width="640" height="640"></canvas>
     <div id="cryptText"></div>
     <div id="statusText">Initializing ISP probe...</div>
     <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
@@ -113,9 +114,8 @@ function toast(msg, icon) {
 function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 
 function updateLight(progress) {
-  var intensity = 0.03 + progress * 0.08;
-  var hue = 40 + progress * 20;
-  dynLight.style.background = 'radial-gradient(ellipse at 50% 40%, hsla(' + hue + ',80%,50%,' + intensity + ') 0%, transparent 70%)';
+  var intensity = 0.03 + progress * 0.1;
+  dynLight.style.background = 'radial-gradient(ellipse at 50% 40%, hsla(0,80%,50%,' + intensity + ') 0%, transparent 70%)';
   dynLight.classList.add('on');
 }
 
@@ -138,7 +138,7 @@ function spawnParticle() {
     size: 1 + Math.random() * 2,
     life: 1,
     decay: 0.003 + Math.random() * 0.008,
-    hue: 35 + Math.random() * 20
+    hue: 355 + Math.random() * 20
   });
 }
 
@@ -149,7 +149,7 @@ function tickParticles() {
     p.x += p.vx; p.y += p.vy; p.life -= p.decay;
     if (p.life <= 0) { particles.splice(i, 1); continue; }
     pCtx.globalAlpha = p.life * 0.6;
-    pCtx.fillStyle = 'hsl(' + p.hue + ',70%,60%)';
+    pCtx.fillStyle = 'hsl(' + (p.hue % 360) + ',70%,60%)';
     pCtx.beginPath();
     pCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
     pCtx.fill();
@@ -175,16 +175,17 @@ function tickCrypt(dt) {
   if (cryptRevealed >= cryptTarget.length) cryptTarget = '';
 }
 
-// ── Lock canvas — big realistic padlock ──
+// ── Lock canvas — big realistic padlock (RED theme) ──
 var lCtx = lockCanvas.getContext('2d');
 var dpr = window.devicePixelRatio || 1;
-lockCanvas.width = 640 * dpr; lockCanvas.height = 720 * dpr;
+lockCanvas.width = 640 * dpr; lockCanvas.height = 640 * dpr;
 lCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-var LCX = 160, LCY = 220;
+// Lock centered in a 320x320 coordinate space
+var LCX = 160, LCY = 170;
 var lockShake = 0;
 
-// Pre-generate crack lines radiating from the keyhole
+// Pre-generate crack lines
 var crackLines = [];
 for (var ci = 0; ci < 12; ci++) {
   var ang = (Math.PI * 2 * ci / 12) + (Math.random() - 0.5) * 0.3;
@@ -200,32 +201,34 @@ for (var ci = 0; ci < 12; ci++) {
 }
 
 function drawLock(progress) {
-  lCtx.clearRect(0, 0, 320, 360);
-  var shake = lockShake * (Math.random() - 0.5) * 4;
+  lCtx.clearRect(0, 0, 320, 320);
+  var shake = lockShake * (Math.random() - 0.5) * 5;
   lCtx.save();
   lCtx.translate(LCX + shake, LCY + shake * 0.4);
 
   var isHot = progress > 0.8;
-  var goldColor = isHot ? '#ff6b2e' : '#e8b830';
-  var goldMid = isHot ? '#ff4500' : '#c49a1c';
-  var goldDark = isHot ? '#cc3300' : '#a07a10';
+  // Red palette
+  var mainColor = isHot ? '#ff2200' : '#cc2222';
+  var midColor = isHot ? '#dd0000' : '#aa1818';
+  var darkColor = isHot ? '#990000' : '#771010';
+  var highlightColor = isHot ? '#ff6644' : '#ee4444';
 
   // ── Shackle ──
   var shackleOpenAngle = Math.min(1, progress * 1.8) * 35;
-  var shackleW = 36;
+  var shackleW = 38;
   var shackleH = 55;
-  var shackleThick = 12;
+  var shackleThick = 13;
   var shackleTop = -80;
 
   lCtx.save();
   lCtx.translate(0, shackleTop);
 
   var shGrad = lCtx.createLinearGradient(-shackleW, 0, shackleW, 0);
-  shGrad.addColorStop(0, goldDark);
-  shGrad.addColorStop(0.3, goldColor);
-  shGrad.addColorStop(0.5, '#ffd54f');
-  shGrad.addColorStop(0.7, goldColor);
-  shGrad.addColorStop(1, goldDark);
+  shGrad.addColorStop(0, darkColor);
+  shGrad.addColorStop(0.3, mainColor);
+  shGrad.addColorStop(0.5, highlightColor);
+  shGrad.addColorStop(0.7, mainColor);
+  shGrad.addColorStop(1, darkColor);
 
   lCtx.strokeStyle = shGrad;
   lCtx.lineWidth = shackleThick;
@@ -251,7 +254,7 @@ function drawLock(progress) {
   lCtx.restore();
 
   // Shackle highlight
-  lCtx.strokeStyle = 'rgba(255,255,255,.12)';
+  lCtx.strokeStyle = 'rgba(255,255,255,.15)';
   lCtx.lineWidth = 2;
   lCtx.beginPath();
   lCtx.moveTo(-shackleW + 4, 20);
@@ -262,16 +265,16 @@ function drawLock(progress) {
   lCtx.restore();
 
   // ── Lock body ──
-  var bodyW = 100, bodyH = 90;
+  var bodyW = 105, bodyH = 95;
   var bodyX = -bodyW / 2, bodyY = -bodyH / 2 + 10;
   var bodyR = 12;
 
   // Body shadow
-  lCtx.shadowColor = 'rgba(0,0,0,.5)';
-  lCtx.shadowBlur = 20;
+  lCtx.shadowColor = 'rgba(200,0,0,.3)';
+  lCtx.shadowBlur = 25;
   lCtx.shadowOffsetY = 8;
   roundRect(lCtx, bodyX, bodyY, bodyW, bodyH, bodyR);
-  lCtx.fillStyle = goldDark;
+  lCtx.fillStyle = darkColor;
   lCtx.fill();
   lCtx.shadowColor = 'transparent';
   lCtx.shadowBlur = 0;
@@ -279,34 +282,34 @@ function drawLock(progress) {
 
   // Body main gradient
   var bodyGrad = lCtx.createLinearGradient(bodyX, bodyY, bodyX, bodyY + bodyH);
-  bodyGrad.addColorStop(0, goldColor);
-  bodyGrad.addColorStop(0.15, '#ffd54f');
-  bodyGrad.addColorStop(0.4, goldColor);
-  bodyGrad.addColorStop(0.7, goldMid);
-  bodyGrad.addColorStop(1, goldDark);
+  bodyGrad.addColorStop(0, mainColor);
+  bodyGrad.addColorStop(0.15, highlightColor);
+  bodyGrad.addColorStop(0.4, mainColor);
+  bodyGrad.addColorStop(0.7, midColor);
+  bodyGrad.addColorStop(1, darkColor);
   roundRect(lCtx, bodyX, bodyY, bodyW, bodyH, bodyR);
   lCtx.fillStyle = bodyGrad;
   lCtx.fill();
 
   // Body edge highlight
-  lCtx.strokeStyle = 'rgba(255,255,255,.18)';
+  lCtx.strokeStyle = 'rgba(255,255,255,.15)';
   lCtx.lineWidth = 1.5;
   roundRect(lCtx, bodyX, bodyY, bodyW, bodyH, bodyR);
   lCtx.stroke();
 
   // Top highlight strip
-  lCtx.fillStyle = 'rgba(255,255,255,.08)';
+  lCtx.fillStyle = 'rgba(255,255,255,.1)';
   roundRect(lCtx, bodyX + 3, bodyY + 3, bodyW - 6, 14, bodyR - 2);
   lCtx.fill();
 
   // Bottom shadow strip
-  lCtx.fillStyle = 'rgba(0,0,0,.12)';
+  lCtx.fillStyle = 'rgba(0,0,0,.15)';
   roundRect(lCtx, bodyX + 3, bodyY + bodyH - 16, bodyW - 6, 13, bodyR - 2);
   lCtx.fill();
 
   // Side reflections
   var sideGrad = lCtx.createLinearGradient(bodyX, 0, bodyX + 18, 0);
-  sideGrad.addColorStop(0, 'rgba(255,255,255,.06)');
+  sideGrad.addColorStop(0, 'rgba(255,255,255,.08)');
   sideGrad.addColorStop(1, 'transparent');
   lCtx.fillStyle = sideGrad;
   lCtx.fillRect(bodyX + 3, bodyY + 14, 15, bodyH - 28);
@@ -337,7 +340,7 @@ function drawLock(progress) {
     lCtx.closePath();
     lCtx.fill();
 
-    lCtx.fillStyle = 'rgba(232,184,48,.15)';
+    lCtx.fillStyle = 'rgba(255,60,60,.15)';
     lCtx.beginPath();
     lCtx.arc(-2, khY - 2, khR * 0.4, 0, Math.PI * 2);
     lCtx.fill();
@@ -366,7 +369,7 @@ function drawLock(progress) {
       lCtx.stroke();
 
       if (progress > 0.5) {
-        lCtx.strokeStyle = 'rgba(255,160,0,' + ((progress - 0.5) * 0.4) + ')';
+        lCtx.strokeStyle = 'rgba(255,80,0,' + ((progress - 0.5) * 0.5) + ')';
         lCtx.lineWidth = 0.5;
         lCtx.beginPath();
         lCtx.moveTo(0, khCenterY);
@@ -384,7 +387,7 @@ function drawLock(progress) {
     var glowAlpha = 0.05 + progress * 0.2;
     var glowR = 60 + progress * 40;
     var glow = lCtx.createRadialGradient(0, bodyY + bodyH / 2, 10, 0, bodyY + bodyH / 2, glowR);
-    glow.addColorStop(0, 'rgba(232,184,48,' + glowAlpha + ')');
+    glow.addColorStop(0, 'rgba(232,48,48,' + glowAlpha + ')');
     glow.addColorStop(1, 'transparent');
     lCtx.fillStyle = glow;
     lCtx.fillRect(-glowR, bodyY + bodyH / 2 - glowR, glowR * 2, glowR * 2);
@@ -399,7 +402,7 @@ function drawLock(progress) {
       var sx = Math.cos(sa) * sd;
       var sy = Math.sin(sa) * sd * 0.7 + (bodyY + bodyH * 0.38);
       var sparkSize = 1 + Math.random() * 2.5;
-      lCtx.fillStyle = 'rgba(255,213,79,' + (0.3 + Math.random() * 0.6) + ')';
+      lCtx.fillStyle = 'rgba(255,100,80,' + (0.3 + Math.random() * 0.6) + ')';
       lCtx.beginPath();
       lCtx.arc(sx, sy, sparkSize, 0, Math.PI * 2);
       lCtx.fill();
@@ -408,9 +411,9 @@ function drawLock(progress) {
 
   // ── Hot glow ──
   if (progress > 0.7) {
-    var hotAlpha = (progress - 0.7) * 0.5;
+    var hotAlpha = (progress - 0.7) * 0.6;
     var hotGrad = lCtx.createRadialGradient(0, bodyY + bodyH * 0.38, 5, 0, bodyY + bodyH * 0.38, 50);
-    hotGrad.addColorStop(0, 'rgba(255,100,0,' + hotAlpha + ')');
+    hotGrad.addColorStop(0, 'rgba(255,40,0,' + hotAlpha + ')');
     hotGrad.addColorStop(1, 'transparent');
     lCtx.fillStyle = hotGrad;
     lCtx.fillRect(-50, bodyY + bodyH * 0.38 - 50, 100, 100);
@@ -662,8 +665,8 @@ function runScan() {
     tickParticles();
 
     if (pct >= 90) {
-      barFill.style.background = 'linear-gradient(90deg, #ff6b2e, #ff4500, #e8b830)';
-      barFill.style.boxShadow = '0 0 20px rgba(255,69,0,.5)';
+      barFill.style.background = 'linear-gradient(90deg, #ff2200, #cc0000, #ff4444)';
+      barFill.style.boxShadow = '0 0 20px rgba(255,0,0,.5)';
     }
     if (progress < 1) requestAnimationFrame(tick); else onScanComplete();
   }
