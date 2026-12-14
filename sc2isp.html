@@ -795,9 +795,11 @@ function drawLogo(dt) {
   lCtx.save();
   lCtx.translate(120, 120);
   lCtx.rotate(logoRotation);
-
+  lCtx.setLineDash([]);
+  lCtx.lineWidth = 1;
+  lCtx.globalAlpha = 1;
   logoDrawFuncs[currentLogo](lCtx, 0, 0, 80);
-
+  lCtx.setLineDash([]);
   lCtx.restore();
 
   if (logoSpinning) {
