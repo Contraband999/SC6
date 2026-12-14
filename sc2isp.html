@@ -567,25 +567,16 @@ function runScan() {
   function tick(now) {
     var elapsed = now - t0;
 
-    // Corruption-driven progress: blend time + corruption ratio
-    // Time gives a minimum pace; corruption actually finishes the scan
-    var timePct = Math.min(elapsed / SCAN_DURATION, 0.95); // time caps at 95%
-    var corruptPct = 0;
-    if (totalCorruptible > 0) {
-      corruptPct = totalCorrupted / totalCorruptible;
+    // Time-based progress: smooth ramp to 100%
+    // Main phase: 0-95% over SCAN_DURATION, then 95-100% over 8 more seconds
+    var timePct;
+    if (elapsed <= SCAN_DURATION) {
+      timePct = (elapsed / SCAN_DURATION) * 0.95;
+    } else {
+      var extra = elapsed - SCAN_DURATION;
+      timePct = 0.95 + (extra / 8000) * 0.05;
     }
-    // Use whichever is higher, but corruption must reach threshold to finish
-    scanProgress = Math.max(timePct, corruptPct * 0.98);
-    // Scan completes when corruption ratio passes 70% (most strings dead)
-    var allCorrupted = totalCorruptible > 20 && corruptPct > 0.70;
-    // Also enforce minimum 90s
-    if (allCorrupted && elapsed >= 90000) {
-      scanProgress = 1;
-    }
-    // Fallback: if time exceeds 3 minutes, force complete
-    if (elapsed > 180000) {
-      scanProgress = 1;
-    }
+    scanProgress = Math.min(timePct, 1);
     var pct = Math.floor(Math.min(scanProgress, 1) * 100);
 
     barFill.style.width = pct + '%';
