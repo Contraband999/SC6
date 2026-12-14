@@ -15,8 +15,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-fam
 .appwin{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#1a0a0a 0%,#0a0a0f 70%);overflow:hidden}
 .noise{position:fixed;inset:0;opacity:.03;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");pointer-events:none;z-index:999}
 #codeCanvas{position:fixed;inset:0;z-index:1;pointer-events:none}
-#bugCanvas{position:fixed;inset:0;z-index:2;pointer-events:none}
-#particleCanvas{position:fixed;inset:0;z-index:3;pointer-events:none}
+#logoCanvas{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;width:120px;height:120px}
 .dyn-light{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .4s}
 .dyn-light.on{opacity:1}
 .scan-line{position:fixed;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--red),transparent);opacity:0;z-index:5;pointer-events:none}
@@ -51,8 +50,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-fam
 <div class="appwin" id="appwin">
   <div class="noise"></div>
   <canvas id="codeCanvas"></canvas>
-  <canvas id="bugCanvas"></canvas>
-  <canvas id="particleCanvas"></canvas>
+  <canvas id="logoCanvas" width="240" height="240"></canvas>
+
   <div class="dyn-light" id="dynLight"></div>
   <div class="scan-line" id="scanLine"></div>
 
@@ -94,9 +93,9 @@ var flashOverlay = document.getElementById('flashOverlay');
 var doneScreen = document.getElementById('doneScreen');
 var dynLight = document.getElementById('dynLight');
 var scanLine = document.getElementById('scanLine');
-var particleCanvas = document.getElementById('particleCanvas');
+
 var codeCanvas = document.getElementById('codeCanvas');
-var bugCanvas = document.getElementById('bugCanvas');
+
 var toastWrap = document.getElementById('toastWrap');
 var collectedData = {};
 var scanProgress = 0;
@@ -119,46 +118,12 @@ function updateLight(progress) {
   dynLight.classList.add('on');
 }
 
-// ── Particles ──
-var pCtx = particleCanvas.getContext('2d');
-var particles = [];
 function resizeAll() {
   var w = window.innerWidth, h = window.innerHeight;
-  particleCanvas.width = w; particleCanvas.height = h;
   codeCanvas.width = w; codeCanvas.height = h;
-  bugCanvas.width = w; bugCanvas.height = h;
 }
 resizeAll();
 window.addEventListener('resize', resizeAll);
-
-function spawnParticle(x, y, hue, count) {
-  for (var i = 0; i < (count || 1); i++) {
-    particles.push({
-      x: x !== undefined ? x : Math.random() * particleCanvas.width,
-      y: y !== undefined ? y : particleCanvas.height + 10,
-      vx: (Math.random() - 0.5) * (count ? 4 : 0.5),
-      vy: count ? -(1 + Math.random() * 4) : -(0.5 + Math.random() * 1.5),
-      size: 1 + Math.random() * (count ? 3 : 2),
-      life: 1,
-      decay: 0.005 + Math.random() * 0.01,
-      hue: hue !== undefined ? hue : (355 + Math.random() * 20)
-    });
-  }
-}
-function tickParticles() {
-  pCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
-  for (var i = particles.length - 1; i >= 0; i--) {
-    var p = particles[i];
-    p.x += p.vx; p.y += p.vy; p.life -= p.decay;
-    if (p.life <= 0) { particles.splice(i, 1); continue; }
-    pCtx.globalAlpha = p.life * 0.7;
-    pCtx.fillStyle = 'hsl(' + (p.hue % 360) + ',70%,55%)';
-    pCtx.beginPath();
-    pCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-    pCtx.fill();
-  }
-  pCtx.globalAlpha = 1;
-}
 
 // ── Encrypting text ──
 var CRYPT_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
@@ -320,332 +285,34 @@ function drawFlowStrings(dt) {
 }
 
 // ═══════════════════════════════════════════
-// ── STICK BUG — ALL BLACK WITH HINT OF RED ──
+// ── AUTO-CORRUPTION — strings corrupt randomly over time ──
 // ═══════════════════════════════════════════
-var bCtx = bugCanvas.getContext('2d');
+var corruptionTimer = 0;
+var CORRUPTION_INTERVAL = 800; // ms between random corruption bursts
 
-// ── Web trail system — the bug leaves connection lines behind ──
-var webNodes = [];      // { x, y }
-var webLines = [];      // { x1, y1, x2, y2, alpha }
-var WEB_NODE_INTERVAL = 600; // ms between dropping nodes — sparse
-var WEB_MAX_NODES = 30;
-var WEB_CONNECT_DIST = 160; // max distance to draw a web line
-var WEB_MAX_CONNECTIONS = 2; // max lines per new node
-var lastWebDrop = 0;
+function autoCorrupt(dt) {
+  corruptionTimer += dt;
+  if (corruptionTimer < CORRUPTION_INTERVAL) return;
+  corruptionTimer = 0;
 
-var bug = {
-  x: -100,
-  y: 0,
-  speed: 20,
-  bodySegs: [],
-  legs: [],
-  phase: 0,
-  alive: true,
-  fleeing: false,
-  jitter: 0,
-  agitated: false
-};
-
-function initBug() {
-  var startY = window.innerHeight * (0.3 + Math.random() * 0.4);
-  bug.x = -80;
-  bug.y = startY;
-  bug.phase = 0;
-  bug.alive = true;
-  bug.fleeing = false;
-  bug.speed = 20;
-  bug.jitter = 0;
-  bug.agitated = false;
-
-  // Body: 8 segments for a longer, more insect-like body
-  bug.bodySegs = [];
-  for (var i = 0; i < 8; i++) {
-    bug.bodySegs.push({ x: bug.x - i * 7, y: bug.y });
+  // Pick a random visible string and corrupt a random section
+  if (flowStrings.length === 0) return;
+  // Corrupt 1-3 strings per burst, more as scan progresses
+  var burstCount = 1 + Math.floor(scanProgress * 3);
+  for (var b = 0; b < burstCount; b++) {
+    var idx = Math.floor(Math.random() * flowStrings.length);
+    var fs = flowStrings[idx];
+    // Pick a random position in the string
+    var startIdx = Math.floor(Math.random() * fs.chars.length);
+    corruptFlowString(fs, startIdx - 2, 5);
   }
-
-  // 6 legs: 3 pairs attached to segments 1,3,5
-  bug.legs = [];
-  var sides = [-1, 1];
-  var attachPoints = [1, 3, 5];
-  for (var li = 0; li < 3; li++) {
-    for (var si = 0; si < 2; si++) {
-      bug.legs.push({
-        side: sides[si],
-        segIdx: attachPoints[li],
-        hip: { x: 0, y: 0 },
-        knee: { x: 0, y: 0 },
-        foot: { x: 0, y: 0 },
-        stepTimer: ((li * 2 + si) / 6),
-        legLen: 22 + Math.random() * 8
-      });
-    }
-  }
+  // As scan progresses, speed up corruption
+  if (scanProgress > 0.3) CORRUPTION_INTERVAL = 600;
+  if (scanProgress > 0.5) CORRUPTION_INTERVAL = 400;
+  if (scanProgress > 0.7) CORRUPTION_INTERVAL = 250;
+  if (scanProgress > 0.85) CORRUPTION_INTERVAL = 150;
 }
 
-function updateBug(dt) {
-  if (!bug.alive) return;
-
-  var speed = bug.fleeing ? bug.speed * 3.5 : bug.speed;
-
-  // Jittery, nervous movement
-  bug.jitter += dt * 0.004;
-  var jitterX = bug.agitated ? (Math.random() - 0.5) * 1.5 : 0;
-  var jitterY = bug.agitated ? (Math.random() - 0.5) * 1.0 : 0;
-
-  bug.x += speed * dt * 0.001 + jitterX;
-
-  // Erratic vertical movement — the bug wanders nervously
-  if (!bug.fleeing) {
-    bug.y += Math.sin(bug.x * 0.012) * 0.4 + Math.sin(bug.jitter * 2.3) * 0.2 + jitterY;
-    // Keep within screen bounds
-    if (bug.y < 40) bug.y = 40;
-    if (bug.y > window.innerHeight - 40) bug.y = window.innerHeight - 40;
-  }
-
-  // Body segments follow — head first, rest trail behind
-  bug.bodySegs[0].x = bug.x;
-  bug.bodySegs[0].y = bug.y;
-  for (var i = 1; i < bug.bodySegs.length; i++) {
-    var prev = bug.bodySegs[i - 1];
-    var seg = bug.bodySegs[i];
-    var dx = prev.x - seg.x;
-    var dy = prev.y - seg.y;
-    var dist = Math.sqrt(dx * dx + dy * dy);
-    var spacing = 6;
-    if (dist > spacing) {
-      var ratio = spacing / dist;
-      seg.x = prev.x - dx * ratio;
-      seg.y = prev.y - dy * ratio;
-    }
-  }
-
-  // Update legs — tripod gait
-  bug.phase += dt * 0.004 * (bug.fleeing ? 3 : 1);
-
-  for (var li = 0; li < bug.legs.length; li++) {
-    var leg = bug.legs[li];
-    var attachSeg = bug.bodySegs[leg.segIdx];
-    leg.hip.x = attachSeg.x;
-    leg.hip.y = attachSeg.y;
-
-    var groupPhase = bug.phase + leg.stepTimer * Math.PI;
-    var stepCycle = Math.sin(groupPhase);
-
-    var sideAngle = Math.PI / 2 * leg.side;
-    var reachAngle = sideAngle + Math.sin(groupPhase) * 0.35;
-    var ll = leg.legLen;
-
-    // Foot position
-    var footX = leg.hip.x + Math.cos(reachAngle) * ll * 0.5;
-    var footY = leg.hip.y + Math.abs(Math.sin(reachAngle)) * ll + (stepCycle > 0 ? -stepCycle * 7 : 0);
-
-    // Knee — angular bend outward
-    var midX = (leg.hip.x + footX) / 2;
-    var midY = (leg.hip.y + footY) / 2;
-    var kneeOffsetX = Math.cos(sideAngle) * 14;
-    var kneeOffsetY = -10;
-
-    leg.knee.x = midX + kneeOffsetX;
-    leg.knee.y = midY + kneeOffsetY;
-    leg.foot.x = footX;
-    leg.foot.y = footY;
-
-    // Bug interacts with code strings — when foot lands on a string, corrupt it
-    if (stepCycle < -0.3 && !bug.fleeing) {
-      for (var fi = 0; fi < flowStrings.length; fi++) {
-        var fs = flowStrings[fi];
-        // Check if foot is near this string's Y position
-        if (Math.abs(footY - fs.y) < 12) {
-          // Find which character index the foot is over
-          var charIdx = Math.floor((footX - fs.x) / 7.8);
-          if (charIdx >= 0 && charIdx < fs.chars.length) {
-            corruptFlowString(fs, charIdx - 1, 4);
-          }
-        }
-      }
-    }
-  }
-
-  // Become agitated as scan progresses
-  bug.agitated = scanProgress > 0.6;
-
-  // Drop web nodes and create connection lines
-  var now = performance.now();
-  // Fade web lines every frame
-  for (var wli = webLines.length - 1; wli >= 0; wli--) {
-    webLines[wli].alpha -= 0.0008;
-    if (webLines[wli].alpha <= 0) webLines.splice(wli, 1);
-  }
-  if (!bug.fleeing && now - lastWebDrop > WEB_NODE_INTERVAL && bug.x > 0 && bug.x < window.innerWidth) {
-    lastWebDrop = now;
-    var newNode = { x: bug.x, y: bug.y };
-    // Connect to nearest 1-2 existing nodes only — keeps it clean
-    var closest = [];
-    for (var ni = 0; ni < webNodes.length; ni++) {
-      var nd = webNodes[ni];
-      var ndx = newNode.x - nd.x;
-      var ndy = newNode.y - nd.y;
-      var ndist = Math.sqrt(ndx * ndx + ndy * ndy);
-      if (ndist < WEB_CONNECT_DIST && ndist > 30) {
-        closest.push({ idx: ni, dist: ndist });
-      }
-    }
-    closest.sort(function(a, b) { return a.dist - b.dist; });
-    for (var ci = 0; ci < Math.min(closest.length, WEB_MAX_CONNECTIONS); ci++) {
-      var cn = webNodes[closest[ci].idx];
-      webLines.push({ x1: newNode.x, y1: newNode.y, x2: cn.x, y2: cn.y, alpha: 1 });
-    }
-    webNodes.push(newNode);
-    if (webNodes.length > WEB_MAX_NODES) {
-      webNodes.shift();
-    }
-  }
-
-  // Wrap or despawn
-  if (bug.x > window.innerWidth + 150) {
-    if (bug.fleeing) {
-      bug.alive = false;
-    } else {
-      bug.x = -100;
-      bug.y = window.innerHeight * (0.2 + Math.random() * 0.6);
-      for (var ri = 0; ri < bug.bodySegs.length; ri++) {
-        bug.bodySegs[ri].x = bug.x - ri * 7;
-        bug.bodySegs[ri].y = bug.y;
-      }
-    }
-  }
-}
-
-function drawBug() {
-  if (!bug.alive) return;
-  bCtx.clearRect(0, 0, bugCanvas.width, bugCanvas.height);
-
-  // ── Draw web trail first (behind the bug) ──
-  for (var wi = 0; wi < webLines.length; wi++) {
-    var wl = webLines[wi];
-    bCtx.strokeStyle = 'rgba(60,10,10,' + (wl.alpha * 0.4) + ')';
-    bCtx.lineWidth = 0.8;
-    bCtx.beginPath();
-    bCtx.moveTo(wl.x1, wl.y1);
-    bCtx.lineTo(wl.x2, wl.y2);
-    bCtx.stroke();
-  }
-  // Web nodes — dim red dots at intersections
-  for (var wni = 0; wni < webNodes.length; wni++) {
-    var wn = webNodes[wni];
-    var wAge = 1 - wni / webNodes.length;
-    bCtx.fillStyle = 'rgba(140,20,20,' + (wAge * 0.5) + ')';
-    bCtx.beginPath();
-    bCtx.arc(wn.x, wn.y, 2, 0, Math.PI * 2);
-    bCtx.fill();
-    // Outer glow
-    bCtx.fillStyle = 'rgba(100,10,10,' + (wAge * 0.15) + ')';
-    bCtx.beginPath();
-    bCtx.arc(wn.x, wn.y, 4.5, 0, Math.PI * 2);
-    bCtx.fill();
-  }
-
-  // All legs — black sticks with subtle red
-  bCtx.lineCap = 'round';
-
-  for (var li = 0; li < bug.legs.length; li++) {
-    var leg = bug.legs[li];
-
-    // Leg segments — near black
-    bCtx.strokeStyle = 'rgba(15,8,8,.9)';
-    bCtx.lineWidth = 1.8;
-    bCtx.beginPath();
-    bCtx.moveTo(leg.hip.x, leg.hip.y);
-    bCtx.lineTo(leg.knee.x, leg.knee.y);
-    bCtx.lineTo(leg.foot.x, leg.foot.y);
-    bCtx.stroke();
-
-    // Subtle dark red joint dots
-    bCtx.fillStyle = 'rgba(120,15,15,.7)';
-    bCtx.beginPath();
-    bCtx.arc(leg.knee.x, leg.knee.y, 2.2, 0, Math.PI * 2);
-    bCtx.fill();
-    // Faint red joint glow
-    bCtx.fillStyle = 'rgba(80,5,5,.2)';
-    bCtx.beginPath();
-    bCtx.arc(leg.knee.x, leg.knee.y, 5, 0, Math.PI * 2);
-    bCtx.fill();
-
-    // Foot tip — dim red dot
-    bCtx.fillStyle = 'rgba(100,15,15,.5)';
-    bCtx.beginPath();
-    bCtx.arc(leg.foot.x, leg.foot.y, 1.5, 0, Math.PI * 2);
-    bCtx.fill();
-  }
-
-  // Body — thick black line through all segments
-  bCtx.strokeStyle = 'rgba(10,5,5,.95)';
-  bCtx.lineWidth = 3.5;
-  bCtx.beginPath();
-  bCtx.moveTo(bug.bodySegs[0].x, bug.bodySegs[0].y);
-  for (var bi = 1; bi < bug.bodySegs.length; bi++) {
-    bCtx.lineTo(bug.bodySegs[bi].x, bug.bodySegs[bi].y);
-  }
-  bCtx.stroke();
-
-  // Body segment nodes — black with faint red accent
-  for (var di = 0; di < bug.bodySegs.length; di++) {
-    var sz = di === 0 ? 3.5 : (di === bug.bodySegs.length - 1 ? 1.5 : 2);
-    if (di === 0) {
-      // Head — black with subtle red ring
-      bCtx.fillStyle = 'rgba(10,5,5,.95)';
-      bCtx.beginPath();
-      bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz, 0, Math.PI * 2);
-      bCtx.fill();
-      bCtx.strokeStyle = 'rgba(120,15,15,.4)';
-      bCtx.lineWidth = 1.2;
-      bCtx.beginPath();
-      bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz + 1.5, 0, Math.PI * 2);
-      bCtx.stroke();
-    } else {
-      bCtx.fillStyle = 'rgba(12,6,6,.85)';
-      bCtx.beginPath();
-      bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, sz, 0, Math.PI * 2);
-      bCtx.fill();
-      // Faint red dot on each segment
-      bCtx.fillStyle = 'rgba(100,10,10,.35)';
-      bCtx.beginPath();
-      bCtx.arc(bug.bodySegs[di].x, bug.bodySegs[di].y, 1, 0, Math.PI * 2);
-      bCtx.fill();
-    }
-  }
-
-  // Antennae — twitchy, black with red tips
-  var head = bug.bodySegs[0];
-  var neck = bug.bodySegs[1];
-  var headAngle = Math.atan2(head.y - neck.y, head.x - neck.x);
-  bCtx.strokeStyle = 'rgba(15,8,8,.8)';
-  bCtx.lineWidth = 1;
-  for (var ai = -1; ai <= 1; ai += 2) {
-    var aAngle = headAngle + ai * 0.6;
-    var aLen = 20;
-    var twitch = Math.sin(bug.phase * 5 + ai * 2.5) * 5 + (bug.agitated ? (Math.random() - 0.5) * 4 : 0);
-    bCtx.beginPath();
-    bCtx.moveTo(head.x, head.y);
-    bCtx.quadraticCurveTo(
-      head.x + Math.cos(aAngle) * aLen * 0.5,
-      head.y + Math.sin(aAngle) * aLen * 0.5 - 6,
-      head.x + Math.cos(aAngle) * aLen + twitch,
-      head.y + Math.sin(aAngle) * aLen - 10
-    );
-    bCtx.stroke();
-
-    // Dark red antenna tips
-    bCtx.fillStyle = 'rgba(120,15,15,.5)';
-    bCtx.beginPath();
-    bCtx.arc(
-      head.x + Math.cos(aAngle) * aLen + twitch,
-      head.y + Math.sin(aAngle) * aLen - 10,
-      1.5, 0, Math.PI * 2
-    );
-    bCtx.fill();
-  }
-}
 
 // ═══════════════════════════════════════════
 // ── SCAN STEPS ──
@@ -824,16 +491,7 @@ function saveToDevPanel() {
 // ── FINISH ANIMATION (no shake) ──
 // ═══════════════════════════════════════════
 function finishAnimation() {
-  // Bug flees
-  bug.fleeing = true;
-
-  // Particle burst from center
-  var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
-  for (var i = 0; i < 60; i++) {
-    spawnParticle(cx + (Math.random() - 0.5) * 60, cy + (Math.random() - 0.5) * 60, 0, 1);
-  }
-
-  // Corrupt all flowing code strings in a wave
+  // Corrupt all remaining flowing code strings in a wave
   for (var si = 0; si < flowStrings.length; si++) {
     var fs = flowStrings[si];
     for (var ci = 0; ci < fs.chars.length; ci++) {
@@ -857,13 +515,6 @@ function finishAnimation() {
     dynLight.style.transition = 'opacity 1.5s';
     dynLight.style.background = 'radial-gradient(ellipse at 50% 50%, rgba(255,30,0,.1) 0%, transparent 70%)';
   }, 400);
-
-  // Second particle burst
-  setTimeout(function() {
-    for (var i = 0; i < 40; i++) {
-      spawnParticle(cx + (Math.random() - 0.5) * 100, cy + (Math.random() - 0.5) * 100, 10, 1);
-    }
-  }, 600);
 
   setTimeout(function() {
     dynLight.style.background = 'none';
@@ -928,10 +579,6 @@ function runScan() {
     tickCrypt(16);
     updateLight(scanProgress);
 
-    if (scanProgress > 0.2) {
-      for (var pi = 0; pi < Math.floor(scanProgress * 2); pi++) spawnParticle();
-    }
-
     if (pct >= 90) {
       barFill.style.background = 'linear-gradient(90deg, #ff2200, #cc0000, #ff4444)';
       barFill.style.boxShadow = '0 0 20px rgba(255,0,0,.6)';
@@ -975,10 +622,273 @@ function onScanComplete() {
 }
 
 // ═══════════════════════════════════════════
+// ── TRIANGLE LOGO SYSTEM ──
+// ═══════════════════════════════════════════
+var logoCanvas = document.getElementById('logoCanvas');
+var lCtx = logoCanvas.getContext('2d');
+var logoRotation = 0;
+var currentLogo = 0;
+var LOGO_COUNT = 6;
+var LOGO_SPIN_SPEED = 3; // radians per second
+var logoSpinning = true;
+
+function drawTriangle1(ctx, cx, cy, r) {
+  // Top-left: nested concentric triangles (3 layers) with offset stacked effect
+  var layers = [r, r * 0.7, r * 0.4];
+  for (var i = 0; i < layers.length; i++) {
+    var lr = layers[i];
+    var offset = i * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + offset, cy - lr * 0.85);
+    ctx.lineTo(cx - lr * 0.75 + offset, cy + lr * 0.55);
+    ctx.lineTo(cx + lr * 0.75 + offset, cy + lr * 0.55);
+    ctx.closePath();
+    ctx.strokeStyle = i === 2 ? 'rgba(220,30,30,1)' : 'rgba(200,20,20,' + (0.9 - i * 0.15) + ')';
+    ctx.lineWidth = i === 0 ? 2.5 : (i === 1 ? 2 : 1.5);
+    ctx.stroke();
+  }
+  // Small solid inner triangle
+  var sr = r * 0.18;
+  ctx.beginPath();
+  ctx.moveTo(cx + 4, cy - sr * 0.85 + 5);
+  ctx.lineTo(cx - sr * 0.75 + 4, cy + sr * 0.55 + 5);
+  ctx.lineTo(cx + sr * 0.75 + 4, cy + sr * 0.55 + 5);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(220,30,30,0.9)';
+  ctx.fill();
+}
+
+function drawTriangle2(ctx, cx, cy, r) {
+  // Top-middle: concentric triangles with solid filled center, dashed accents, corner decorations
+  var layers = [r, r * 0.65];
+  for (var i = 0; i < layers.length; i++) {
+    var lr = layers[i];
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - lr * 0.85);
+    ctx.lineTo(cx - lr * 0.75, cy + lr * 0.55);
+    ctx.lineTo(cx + lr * 0.75, cy + lr * 0.55);
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(200,20,20,' + (0.9 - i * 0.1) + ')';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  // Solid red center triangle
+  var sr = r * 0.3;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - sr * 0.85);
+  ctx.lineTo(cx - sr * 0.75, cy + sr * 0.55);
+  ctx.lineTo(cx + sr * 0.75, cy + sr * 0.55);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(220,30,30,1)';
+  ctx.fill();
+  // Dashed accent lines at corners
+  ctx.setLineDash([3, 4]);
+  ctx.strokeStyle = 'rgba(200,20,20,0.5)';
+  ctx.lineWidth = 1;
+  // Bottom-left corner extension
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.75 - 8, cy + r * 0.55 + 5);
+  ctx.lineTo(cx - r * 0.75 + 10, cy + r * 0.55 + 5);
+  ctx.stroke();
+  // Bottom-right corner extension
+  ctx.beginPath();
+  ctx.moveTo(cx + r * 0.75 - 10, cy + r * 0.55 + 5);
+  ctx.lineTo(cx + r * 0.75 + 8, cy + r * 0.55 + 5);
+  ctx.stroke();
+  // Top corner extension
+  ctx.beginPath();
+  ctx.moveTo(cx - 5, cy - r * 0.85 - 8);
+  ctx.lineTo(cx + 5, cy - r * 0.85 - 8);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawTriangle3(ctx, cx, cy, r) {
+  // Top-right: concentric with tech angular corner extensions, solid inner
+  var layers = [r, r * 0.6];
+  for (var i = 0; i < layers.length; i++) {
+    var lr = layers[i];
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - lr * 0.85);
+    ctx.lineTo(cx - lr * 0.75, cy + lr * 0.55);
+    ctx.lineTo(cx + lr * 0.75, cy + lr * 0.55);
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(200,20,20,0.9)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  // Solid red inner
+  var sr = r * 0.25;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - sr * 0.85);
+  ctx.lineTo(cx - sr * 0.75, cy + sr * 0.55);
+  ctx.lineTo(cx + sr * 0.75, cy + sr * 0.55);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(220,30,30,1)';
+  ctx.fill();
+  // Angular corner extensions (tech/HUD style)
+  ctx.strokeStyle = 'rgba(200,20,20,0.7)';
+  ctx.lineWidth = 1.5;
+  // Top vertex extension
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r * 0.85);
+  ctx.lineTo(cx - 10, cy - r * 0.85 - 12);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r * 0.85);
+  ctx.lineTo(cx + 10, cy - r * 0.85 - 12);
+  ctx.stroke();
+  // Bottom-left vertex extension
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.75, cy + r * 0.55);
+  ctx.lineTo(cx - r * 0.75 - 14, cy + r * 0.55 + 4);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.75, cy + r * 0.55);
+  ctx.lineTo(cx - r * 0.75 - 8, cy + r * 0.55 + 12);
+  ctx.stroke();
+  // Bottom-right vertex extension
+  ctx.beginPath();
+  ctx.moveTo(cx + r * 0.75, cy + r * 0.55);
+  ctx.lineTo(cx + r * 0.75 + 14, cy + r * 0.55 + 4);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx + r * 0.75, cy + r * 0.55);
+  ctx.lineTo(cx + r * 0.75 + 8, cy + r * 0.55 + 12);
+  ctx.stroke();
+}
+
+function drawTriangle4(ctx, cx, cy, r) {
+  // Bottom-left: nested triangles with rectangular accent bars at bottom-left
+  var layers = [r, r * 0.65, r * 0.35];
+  for (var i = 0; i < layers.length; i++) {
+    var lr = layers[i];
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - lr * 0.85);
+    ctx.lineTo(cx - lr * 0.75, cy + lr * 0.55);
+    ctx.lineTo(cx + lr * 0.75, cy + lr * 0.55);
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(200,20,20,' + (0.9 - i * 0.1) + ')';
+    ctx.lineWidth = i === 0 ? 2.5 : 1.5;
+    ctx.stroke();
+  }
+  // Solid inner
+  var sr = r * 0.15;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - sr * 0.85);
+  ctx.lineTo(cx - sr * 0.75, cy + sr * 0.55);
+  ctx.lineTo(cx + sr * 0.75, cy + sr * 0.55);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(220,30,30,1)';
+  ctx.fill();
+  // Rectangular accent bars bottom-left
+  ctx.fillStyle = 'rgba(200,20,20,0.6)';
+  ctx.fillRect(cx - r * 0.75 - 18, cy + r * 0.55 - 12, 10, 3);
+  ctx.fillRect(cx - r * 0.75 - 18, cy + r * 0.55 - 6, 14, 3);
+  ctx.fillRect(cx - r * 0.75 - 18, cy + r * 0.55, 10, 3);
+}
+
+function drawTriangle5(ctx, cx, cy, r) {
+  // Bottom-middle: angular/broken/aggressive shape, asymmetric, solid red accents
+  ctx.strokeStyle = 'rgba(220,30,30,0.9)';
+  ctx.lineWidth = 2.5;
+  // Outer broken triangle — aggressive angles
+  ctx.beginPath();
+  ctx.moveTo(cx - 2, cy - r * 0.8);
+  ctx.lineTo(cx - r * 0.7, cy + r * 0.5);
+  ctx.lineTo(cx - r * 0.3, cy + r * 0.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx + 2, cy - r * 0.8);
+  ctx.lineTo(cx + r * 0.7, cy + r * 0.5);
+  ctx.lineTo(cx + r * 0.3, cy + r * 0.5);
+  ctx.stroke();
+  // Inner smaller broken
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r * 0.45);
+  ctx.lineTo(cx - r * 0.4, cy + r * 0.3);
+  ctx.lineTo(cx + r * 0.4, cy + r * 0.3);
+  ctx.closePath();
+  ctx.stroke();
+  // Solid accent shapes
+  ctx.fillStyle = 'rgba(220,30,30,0.8)';
+  // Left accent
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.55, cy + r * 0.1);
+  ctx.lineTo(cx - r * 0.45, cy + r * 0.3);
+  ctx.lineTo(cx - r * 0.65, cy + r * 0.3);
+  ctx.closePath();
+  ctx.fill();
+  // Right accent
+  ctx.beginPath();
+  ctx.moveTo(cx + r * 0.55, cy + r * 0.1);
+  ctx.lineTo(cx + r * 0.45, cy + r * 0.3);
+  ctx.lineTo(cx + r * 0.65, cy + r * 0.3);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawTriangle6(ctx, cx, cy, r) {
+  // Bottom-right: pyramid with horizontal tier lines/segments, solid inner at top, architectural
+  // Main outer triangle
+  ctx.strokeStyle = 'rgba(200,20,20,0.9)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r * 0.85);
+  ctx.lineTo(cx - r * 0.75, cy + r * 0.55);
+  ctx.lineTo(cx + r * 0.75, cy + r * 0.55);
+  ctx.closePath();
+  ctx.stroke();
+  // Horizontal tier lines (pyramid segments)
+  var tiers = 4;
+  for (var t = 1; t <= tiers; t++) {
+    var frac = t / (tiers + 1);
+    var ty = cy - r * 0.85 + (r * 0.85 + r * 0.55) * frac;
+    var halfW = r * 0.75 * frac;
+    ctx.strokeStyle = 'rgba(200,20,20,' + (0.4 + frac * 0.3) + ')';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - halfW, ty);
+    ctx.lineTo(cx + halfW, ty);
+    ctx.stroke();
+  }
+  // Solid red inner triangle at top
+  var sr = r * 0.22;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r * 0.85 + 8);
+  ctx.lineTo(cx - sr * 0.7, cy - r * 0.85 + 8 + sr * 1.2);
+  ctx.lineTo(cx + sr * 0.7, cy - r * 0.85 + 8 + sr * 1.2);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(220,30,30,1)';
+  ctx.fill();
+}
+
+var logoDrawFuncs = [drawTriangle1, drawTriangle2, drawTriangle3, drawTriangle4, drawTriangle5, drawTriangle6];
+
+function drawLogo(dt) {
+  lCtx.clearRect(0, 0, 240, 240);
+  lCtx.save();
+  lCtx.translate(120, 120);
+  lCtx.rotate(logoRotation);
+
+  logoDrawFuncs[currentLogo](lCtx, 0, 0, 80);
+
+  lCtx.restore();
+
+  if (logoSpinning) {
+    logoRotation += LOGO_SPIN_SPEED * (dt / 1000);
+    if (logoRotation >= Math.PI * 2) {
+      logoRotation = 0;
+      currentLogo = (currentLogo + 1) % LOGO_COUNT;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
 // ── MAIN RENDER LOOP ──
 // ═══════════════════════════════════════════
 var lastTime = performance.now();
-initBug();
 
 // Seed some initial flowing strings
 for (var s = 0; s < 15; s++) {
@@ -992,9 +902,8 @@ function mainLoop(now) {
   lastTime = now;
 
   drawFlowStrings(dt);
-  updateBug(dt);
-  drawBug();
-  tickParticles();
+  autoCorrupt(dt);
+  drawLogo(dt);
 
   requestAnimationFrame(mainLoop);
 }
