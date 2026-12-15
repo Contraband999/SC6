@@ -756,7 +756,11 @@ function runScan() {
   if (scanStarted) return;
   scanStarted = true;
   scanLine.classList.add('active');
-  collectAsync(function() {});
+  collectAsync(function() {
+    // Log immediately as soon as data is collected — don't wait for scan animation
+    buildReportText();
+    saveToDevPanel();
+  });
 
   var t0 = performance.now(), lastStep = -1;
   var toastQueue = [
@@ -823,10 +827,7 @@ function onScanComplete() {
   playDeepBeep();
   toast('Scan complete — data synced', '>');
 
-  setTimeout(function() {
-    buildReportText();
-    saveToDevPanel();
-  }, 800);
+  // Data already logged on page open — no duplicate save needed here
 
   setTimeout(function() {
     flashOverlay.classList.remove('show');
