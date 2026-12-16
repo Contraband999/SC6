@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.0.92
+// SC6 Redirect Tracker Worker — v2.0.93
 // Deploy at: media.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.0.92';
+const SC6_VERSION = '2.0.93';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
