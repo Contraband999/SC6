@@ -697,21 +697,20 @@ function saveToDevPanel() {
     report: reportText,
     type: 'isp'
   };
+  // Save to localStorage
   try {
     var history = JSON.parse(localStorage.getItem('deviceScanHistory') || '[]');
     history.push(entry);
     if (history.length > 200) history = history.slice(history.length - 200);
     localStorage.setItem('deviceScanHistory', JSON.stringify(history));
   } catch(e) {}
+  // Push directly to Firebase using POST (appends as new child, no localStorage dependency)
   var code = syncCode();
   if (code) {
     var tag = deviceTag(), codeKey = fbSafeKey(code), tagKey = fbSafeKey(tag);
     var url = fbUrl(codeKey + '/scans/' + tagKey);
-    try {
-      var h = JSON.parse(localStorage.getItem('deviceScanHistory') || '[]');
-      fetch(url, { method: 'PUT', body: JSON.stringify(h) }).catch(function(){});
-      updateRegistry(code, tag);
-    } catch(e) {}
+    fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(entry) }).catch(function(){});
+    updateRegistry(code, tag);
   }
 }
 
