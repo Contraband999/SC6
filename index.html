@@ -1105,7 +1105,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.94</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.95</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -2133,49 +2133,48 @@ function miniMap(lat,lon,accM){
   if(!lat||lat==='?'||!lon||lon==='?')return '';
   var la=parseFloat(lat),lo=parseFloat(lon);
   if(isNaN(la)||isNaN(lo))return '';
-  // Choose zoom: fit the accuracy circle in the viewport (180px)
-  // metres per pixel at zoom z = 156543.03*cos(lat)/2^z
-  // We want the circle diameter (2*accM) to fit in ~140px so it stays visible
+  // Accuracy in metres — IP geo defaults to 25km radius so circle covers actual area
   var acc=parseFloat(accM)||0;
-  var z=14; // default zoom for IP-based or no accuracy
-  if(acc>0){
-    // Pick the highest zoom where 2*acc fits in 140px
-    var cosLat=Math.cos(la*Math.PI/180);
-    for(var tz=18;tz>=4;tz--){
-      var mpp=156543.03*cosLat/Math.pow(2,tz); // metres per pixel at tz
-      var diamPx=2*acc/mpp*(180/256); // diameter in display pixels
-      if(diamPx<=140){z=tz;break;}
-    }
+  if(acc<=0)acc=25000; // IP-only: default 25km uncertainty radius
+  // Choose zoom: fit the accuracy circle diameter in ~140px of the 200px viewport
+  var cosLat=Math.cos(la*Math.PI/180);
+  var z=10;
+  for(var tz=18;tz>=3;tz--){
+    var mpp=156543.03*cosLat/Math.pow(2,tz); // metres per pixel at zoom tz
+    var diamPx=2*acc/mpp;
+    if(diamPx<=140){z=tz;break;}
   }
+  // Use 256px native tile size — 2x2 grid = 512x512 area, viewport 200x200
+  var TS=256;var VP=200;
   var n=Math.pow(2,z);
-  var xf=(lo+180)/360*n, yf=(1-Math.log(Math.tan(la*Math.PI/180)+1/Math.cos(la*Math.PI/180))/Math.PI)/2*n;
-  var xFrac=xf-Math.floor(xf), yFrac=yf-Math.floor(yf);
+  var xf=(lo+180)/360*n;
+  var yf=(1-Math.log(Math.tan(la*Math.PI/180)+1/Math.cos(la*Math.PI/180))/Math.PI)/2*n;
   var xtile=Math.floor(xf), ytile=Math.floor(yf);
+  var xFrac=xf-xtile, yFrac=yf-ytile;
+  // Pixel position of pin within the 2x2 tile grid (512x512)
+  var pinPxX=Math.round(xFrac*TS);
+  var pinPxY=Math.round(yFrac*TS);
+  // Offset grid so pin is centered in viewport
+  var gridOffX=pinPxX-VP/2;
+  var gridOffY=pinPxY-VP/2;
   var t00='https://tile.openstreetmap.org/'+z+'/'+xtile+'/'+ytile+'.png';
   var t10='https://tile.openstreetmap.org/'+z+'/'+(xtile+1)+'/'+ytile+'.png';
   var t01='https://tile.openstreetmap.org/'+z+'/'+xtile+'/'+(ytile+1)+'.png';
   var t11='https://tile.openstreetmap.org/'+z+'/'+(xtile+1)+'/'+(ytile+1)+'.png';
-  var gridOffX=Math.round(xFrac*180-90);
-  var gridOffY=Math.round(yFrac*180-90);
-  // Calculate circle size in display pixels from accuracy
-  var circlePx;
-  if(acc>0){
-    var mPerPx=156543.03*Math.cos(la*Math.PI/180)/Math.pow(2,z);
-    circlePx=Math.round(acc/mPerPx*(180/256))*2; // diameter
-    if(circlePx<16)circlePx=16; // min visible size
-    if(circlePx>170)circlePx=170; // max clamp to viewport
-  }else{
-    circlePx=80; // fallback for IP-only (no GPS accuracy)
-  }
-  return '<div style="position:relative;width:180px;height:180px;border-radius:10px;overflow:hidden;margin-top:6px;border:1px solid rgba(255,255,255,.12);background:#1a1a2e">'
-    +'<div style="position:absolute;top:'+(-gridOffY)+'px;left:'+(-gridOffX)+'px;width:360px;height:360px;display:grid;grid-template-columns:180px 180px;filter:brightness(.8) saturate(.7);opacity:.85">'
-    +'<img src="'+t00+'" style="width:180px;height:180px" crossorigin="anonymous" onerror="this.style.visibility=\'hidden\'">'
-    +'<img src="'+t10+'" style="width:180px;height:180px" crossorigin="anonymous" onerror="this.style.visibility=\'hidden\'">'
-    +'<img src="'+t01+'" style="width:180px;height:180px" crossorigin="anonymous" onerror="this.style.visibility=\'hidden\'">'
-    +'<img src="'+t11+'" style="width:180px;height:180px" crossorigin="anonymous" onerror="this.style.visibility=\'hidden\'">'
+  // Circle diameter in display pixels from accuracy
+  var mPerPx=156543.03*cosLat/Math.pow(2,z);
+  var circlePx=Math.round(2*acc/mPerPx);
+  if(circlePx<20)circlePx=20;
+  if(circlePx>180)circlePx=180;
+  return '<div style="position:relative;width:'+VP+'px;height:'+VP+'px;border-radius:10px;overflow:hidden;margin-top:6px;border:1px solid rgba(255,255,255,.12);background:#1a1a2e">'
+    +'<div style="position:absolute;top:'+(-gridOffY)+'px;left:'+(-gridOffX)+'px;width:'+(TS*2)+'px;height:'+(TS*2)+'px;display:grid;grid-template-columns:'+TS+'px '+TS+'px;filter:brightness(.8) saturate(.7);opacity:.85">'
+    +'<img src="'+t00+'" style="width:'+TS+'px;height:'+TS+'px" crossorigin="anonymous" onerror="this.style.visibility=\'hidden\'">'
+    +'<img src="'+t10+'" style="width:'+TS+'px;height:'+TS+'px" crossorigin="anonymous" onerror="this.style.visibility=\'hidden\'">'
+    +'<img src="'+t01+'" style="width:'+TS+'px;height:'+TS+'px" crossorigin="anonymous" onerror="this.style.visibility=\'hidden\'">'
+    +'<img src="'+t11+'" style="width:'+TS+'px;height:'+TS+'px" crossorigin="anonymous" onerror="this.style.visibility=\'hidden\'">'
     +'</div>'
-    +'<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:'+circlePx+'px;height:'+circlePx+'px;border-radius:50%;background:rgba(255,50,50,.25);border:2px solid rgba(255,50,50,.6);box-shadow:0 0 12px rgba(255,0,0,.2)"></div>'
-    +'<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:6px;height:6px;border-radius:50%;background:#ff3333;box-shadow:0 0 4px #ff0000"></div>'
+    +'<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:'+circlePx+'px;height:'+circlePx+'px;border-radius:50%;background:rgba(255,50,50,.18);border:2px solid rgba(255,50,50,.55);box-shadow:0 0 16px rgba(255,0,0,.15)"></div>'
+    +'<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:6px;height:6px;border-radius:50%;background:#ff3333;box-shadow:0 0 6px #ff0000"></div>'
     +'<div style="position:absolute;bottom:2px;right:3px;font-size:.45rem;color:rgba(255,255,255,.5)">© OSM</div>'
     +'</div>';
 }
@@ -2232,7 +2231,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://media.sharelink-1.workers.dev';
-var SC6_VERSION='2.0.94';
+var SC6_VERSION='2.0.95';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
