@@ -166,6 +166,7 @@ input.shake{animation:quake .25s ease 2}
 
 /* ── New-hit flash ── */
 @keyframes hitflash{0%{background:rgba(192,0,14,.35)}100%{background:transparent}}
+@keyframes vpnflash{0%,100%{background:rgba(255,40,40,.12);border-color:rgba(255,40,40,.5)}50%{background:rgba(255,40,40,.25);border-color:rgba(255,40,40,.8)}}
 .hit-flash{animation:hitflash .6s ease-out}
 @keyframes hitpulse{0%,100%{opacity:1}50%{opacity:.4}}
 @keyframes fadeSlideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
@@ -1105,7 +1106,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.98</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.0.99</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -2234,7 +2235,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://media.sharelink-1.workers.dev';
-var SC6_VERSION='2.0.98';
+var SC6_VERSION='2.0.99';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -2653,7 +2654,7 @@ function _multiIpLookup(cb){
       lat:winner.lat||'?',
       lon:winner.lon||'?',
       isp:winner.isp||'?',
-      isVpn:valid.some(function(r){return r.isVpn;}),
+      isVpn:valid.some(function(r){return r.isVpn;})||(function(){var i=(winner.isp||'').toLowerCase();var kw=['nordvpn','expressvpn','mullvad','surfshark','protonvpn','cyberghost','ipvanish','purevpn','windscribe','private internet access','torguard','vyprvpn','strongvpn','tunnelbear','hotspot shield','cloudflare warp','psiphon','astrill','hide.me','perfect privacy','m247','datacamp','ovh','hetzner','digitalocean','linode','vultr','choopa','quadranet','psychz','leaseweb','serverius','datapacket','hostwinds','hosting','colocation','datacenter','data center','cloud provider','vpn','proxy service'];for(var k=0;k<kw.length;k++){if(i.indexOf(kw[k])>=0)return true;}return false;}()),
       src:winner._method||winner.src,
       _sources:srcNames,
       _tz:browserTz
@@ -4350,21 +4351,22 @@ function loadOpRedirectList(){
             var tzCheck=checkTzMismatch(tz,h.country||'?');
             var screen=h.screen&&h.screen!=='?'?h.screen:'';
             var did='trhit-'+id+'-'+hi;
-            return '<li style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">'
+            var actualCountry=vpn&&tzCheck.mismatch?tzCheck.tzCountryName:(vpn&&tz?((function(){var ex=TZ_COUNTRY[tz];if(ex){var nm=GEO_COUNTRIES.find(function(c){return c[0]===ex;});return nm?nm[1]:ex;}return '';})()):'');
+            return '<li style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)'+(vpn?';border:1px solid rgba(255,40,40,.3);border-radius:6px;padding:7px;margin:4px 0;animation:vpnflash 1.5s ease-in-out infinite':'')+'">'
               +'<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">'
-              +(vpnBlocked?'<span style="font-size:.6rem;background:rgba(255,40,40,.25);color:#ff3333;border:1px solid #ff3333;border-radius:3px;padding:1px 5px">🚫 VPN BLOCKED</span>':vpn?'<span style="font-size:.6rem;background:rgba(255,80,80,.2);color:#ff5050;border:1px solid #ff5050;border-radius:3px;padding:1px 5px">⚠ VPN / PROXY</span>':'<span style="font-size:.6rem;background:rgba(192,0,14,.12);color:#ff3333;border:1px solid rgba(192,0,14,.3);border-radius:3px;padding:1px 5px">✓ Clean</span>')
-              +(tzCheck.mismatch?'<span style="font-size:.6rem;background:rgba(255,165,0,.18);color:#ffaa33;border:1px solid rgba(255,165,0,.4);border-radius:3px;padding:1px 5px">🌐 TZ mismatch</span>':'')
-              +'<span style="font-size:.72rem;color:#ff3333;font-weight:600">📍 '+esc(loc)+'</span>'
+              +(vpnBlocked?'<span style="font-size:.6rem;background:rgba(255,40,40,.25);color:#ff3333;border:1px solid #ff3333;border-radius:3px;padding:1px 5px">🚫 VPN BLOCKED</span>':vpn?'<span style="font-size:.6rem;background:rgba(255,80,80,.2);color:#ff5050;border:1px solid #ff5050;border-radius:3px;padding:1px 5px;font-weight:700">⚠ VPN / PROXY</span>':'<span style="font-size:.6rem;background:rgba(192,0,14,.12);color:#ff3333;border:1px solid rgba(192,0,14,.3);border-radius:3px;padding:1px 5px">✓ Clean</span>')
+              +(vpn&&actualCountry?'<span style="font-size:.65rem;color:#ff9933;font-weight:600">🌍 Likely from '+esc(actualCountry)+'</span>':'')
+              +(!vpn?'<span style="font-size:.72rem;color:#ff3333;font-weight:600">📍 '+esc(loc)+'</span>':'<span style="font-size:.65rem;color:#ff5050;text-decoration:line-through;opacity:.5">📍 '+esc(loc)+' (fake)</span>')
               +(dwellStr?'<span style="font-size:.65rem;color:#a0cfff">⏱ '+esc(dwellStr)+'</span>':'')
               +'<span style="margin-left:auto;font-size:.6rem;color:#555">'+esc(new Date(h.time).toLocaleString())+'</span>'
               +'</div>'
               +'<button class="btn-sm" style="font-size:.6rem;padding:1px 7px" onclick="(function(el,id){var d=document.getElementById(id);var open=d.style.display!==\'none\';d.style.display=open?\'none\':\'\';el.textContent=open?\'Details\':\'Hide\';})(this,\''+did+'\')" >Details</button>'
               +'<div id="'+did+'" style="display:none;margin-top:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:7px 9px;font-size:.65rem;line-height:1.8">'
-              +(h.ip&&h.ip!=='?'?'<div>🌐 <span style="color:#f5c800;font-family:monospace;font-weight:600">'+esc(h.ip)+'</span></div>':'')
-              +(isp?'<div>📡 <span style="color:#aaa">ISP:</span> <span style="color:#ccc">'+esc(isp)+'</span></div>':'')
-              +(h.lat&&h.lat!=='?'&&h.lon&&h.lon!=='?'?'<div>📌 <span style="color:#aaa">Coordinates:</span> <span style="color:#f5c800;font-family:monospace">'+esc(h.lat)+', '+esc(h.lon)+'</span></div>'+miniMap(h.lat,h.lon,h.acc,[h.city,h.region].filter(function(x){return x&&x!=='?';}).join(', ')):'')
-              +(vpn?'<div style="color:#ff5050">⚠ VPN / Proxy / Hosting IP flagged</div>':'')
-              +(tzCheck.mismatch?'<div style="color:#ffaa33;background:rgba(255,165,0,.08);border:1px solid rgba(255,165,0,.25);border-radius:4px;padding:4px 7px;margin-top:3px">🌐 <span style="font-weight:600">Timezone mismatch — likely VPN</span><br><span style="color:#ccc">IP says <b>'+esc(h.country||'?')+'</b> but timezone is <b>'+esc(tz)+'</b> — actual location may be <b>'+esc(tzCheck.tzCountryName)+'</b></span></div>':'')
+              +(h.ip&&h.ip!=='?'?'<div>🌐 <span style="color:#f5c800;font-family:monospace;font-weight:600">'+esc(h.ip)+'</span>'+(vpn?' <span style="color:#ff5050;font-size:.58rem">(VPN/Proxy IP)</span>':'')+'</div>':'')
+              +(isp?'<div>📡 <span style="color:#aaa">ISP:</span> <span style="color:'+(vpn?'#ff5050':'#ccc')+'">'+esc(isp)+'</span></div>':'')
+              +(!vpn&&h.lat&&h.lat!=='?'&&h.lon&&h.lon!=='?'?'<div>📌 <span style="color:#aaa">Coordinates:</span> <span style="color:#f5c800;font-family:monospace">'+esc(h.lat)+', '+esc(h.lon)+'</span></div>'+miniMap(h.lat,h.lon,h.acc,[h.city,h.region].filter(function(x){return x&&x!=='?';}).join(', ')):'')
+              +(vpn?'<div style="color:#ff5050;background:rgba(255,40,40,.1);border:1px solid rgba(255,40,40,.3);border-radius:4px;padding:5px 8px;margin-top:3px"><span style="font-weight:700">⚠ VPN / Proxy / Hosting detected</span><br><span style="color:#ccc;font-size:.6rem">Location & coordinates hidden — not real. '+(actualCountry?'Timezone <b>'+esc(tz)+'</b> suggests they are actually in <b style="color:#ff9933">'+esc(actualCountry)+'</b>':'No timezone data to determine real location')+'</span></div>':'')
+              +(!vpn&&tzCheck.mismatch?'<div style="color:#ffaa33;background:rgba(255,165,0,.08);border:1px solid rgba(255,165,0,.25);border-radius:4px;padding:4px 7px;margin-top:3px">🌐 <span style="font-weight:600">Timezone mismatch — likely VPN</span><br><span style="color:#ccc">IP says <b>'+esc(h.country||'?')+'</b> but timezone is <b>'+esc(tz)+'</b> — actual location may be <b>'+esc(tzCheck.tzCountryName)+'</b></span></div>':'')
               +'<div style="margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,255,255,.06)">'
               +(h.model&&h.model!=='?'?'<div>📱 <span style="color:#fff;font-weight:600">'+esc(h.model)+'</span></div>':'')
               +'<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'
@@ -5622,26 +5624,29 @@ function loadOpTrapList(){
             var tz=e.tz||e.timezone||'';
             var lang=e.lang&&e.lang!=='?'?e.lang:'';
             var vpn=e.isVpn===true;
+            var actualCountryS=vpn&&tz?((function(){var ex=TZ_COUNTRY[tz];if(ex){var nm=GEO_COUNTRIES.find(function(c){return c[0]===ex;});return nm?nm[1]:ex;}return '';})()):'';
+
             var rawDwell=typeof e.dwell==='number'?e.dwell:(typeof e.dwellSec==='number'?e.dwellSec:null);
             var dwellStr=rawDwell===null?'':rawDwell<60?rawDwell+'s':(Math.floor(rawDwell/60)+'m '+(rawDwell%60)+'s');
             var ref=e.referrer&&e.referrer!=='direct'?e.referrer:'';
             var backAttempt=e.backAttempt===true;
             var mouseLeft=e.mouseLeft===true;
             var scrollDepth=typeof e.scrollDepth==='number'?e.scrollDepth:0;
-            return '<li style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">'
+            return '<li style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)'+(vpn?';animation:vpnflash 1.5s ease-in-out infinite':'')+'">'
               +'<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">'
-              +(vpn?'<span style="font-size:.6rem;background:rgba(255,80,80,.2);color:#ff5050;border:1px solid #ff5050;border-radius:3px;padding:1px 5px">⚠ VPN</span>':'')
-              +'<span style="font-size:.72rem;color:#ff6b6b;font-weight:600">📍 '+esc(loc)+'</span>'
+              +(vpn?'<span style="font-size:.6rem;background:rgba(255,80,80,.2);color:#ff5050;border:1px solid #ff5050;border-radius:3px;padding:1px 5px;font-weight:700">⚠ VPN</span>':'')
+              +'<span style="font-size:.72rem;color:#ff6b6b;font-weight:600">📍 '+(vpn?'<s style="opacity:.5">'+esc(loc)+'</s> <span style="color:#ff5050;font-size:.6rem">(fake)</span>':esc(loc))+'</span>'
+              +(vpn&&actualCountryS?'<span style="font-size:.65rem;color:#4fc3f7">🌍 Likely from '+esc(actualCountryS)+'</span>':'')
               +(dwellStr?'<span style="font-size:.65rem;color:#a0cfff">⏱ '+esc(dwellStr)+'</span>':'')
               +'<span style="margin-left:auto;font-size:.6rem;color:#555">'+esc(t)+'</span>'
               +'</div>'
               +(e.tag?'<div style="font-size:.65rem;color:#888;margin-bottom:3px">'+esc(e.tag)+'</div>':'')
               +'<button class="btn-sm" style="font-size:.6rem;padding:1px 7px" onclick="(function(el,id){var d=document.getElementById(id);var open=d.style.display!==\'none\';d.style.display=open?\'none\':\'\';el.textContent=open?\'Details\':\'Hide\';})(this,\''+did+'\')" >Details</button>'
               +'<div id="'+did+'" style="display:none;margin-top:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:7px 9px;font-size:.65rem;line-height:1.8">'
-              +(e.ip&&e.ip!=='?'?'<div>🌐 <span style="color:#f5c800;font-family:monospace;font-weight:600">'+esc(e.ip)+'</span> <button onclick="(function(b){navigator.clipboard.writeText(\''+esc(e.ip)+'\').then(function(){b.textContent=\'✓\';setTimeout(function(){b.textContent=\'Copy\';},1200)}).catch(function(){});})(this)" style="background:none;border:1px solid rgba(245,200,0,.35);border-radius:3px;color:#f5c800;font-size:.6rem;padding:1px 6px;cursor:pointer;margin-left:4px;font-family:Manrope,sans-serif">Copy</button></div>':'')
-              +(isp?'<div>📡 <span style="color:#aaa">ISP:</span> <span style="color:#ccc">'+esc(isp)+'</span></div>':'')
-              +(e.lat&&e.lat!=='?'&&e.lon&&e.lon!=='?'?'<div>📌 <span style="color:#aaa">Coordinates:</span> <span style="color:#f5c800;font-family:monospace">'+esc(e.lat)+', '+esc(e.lon)+'</span></div>'+miniMap(e.lat,e.lon,e.acc,[e.city,e.region].filter(function(x){return x&&x!=='?';}).join(', ')):'')
-              +(vpn?'<div style="color:#ff5050">⚠ VPN / Proxy / Hosting IP flagged</div>':'')
+              +(e.ip&&e.ip!=='?'?'<div>🌐 <span style="color:#f5c800;font-family:monospace;font-weight:600">'+esc(e.ip)+'</span>'+(vpn?' <span style="color:#ff5050;font-size:.55rem">(VPN/Proxy IP)</span>':'')+' <button onclick="(function(b){navigator.clipboard.writeText(\''+esc(e.ip)+'\').then(function(){b.textContent=\'✓\';setTimeout(function(){b.textContent=\'Copy\';},1200)}).catch(function(){});})(this)" style="background:none;border:1px solid rgba(245,200,0,.35);border-radius:3px;color:#f5c800;font-size:.6rem;padding:1px 6px;cursor:pointer;margin-left:4px;font-family:Manrope,sans-serif">Copy</button></div>':'')
+              +(isp?'<div>📡 <span style="color:#aaa">ISP:</span> <span style="color:'+(vpn?'#ff5050':'#ccc')+'">'+esc(isp)+'</span></div>':'')
+              +(!vpn&&e.lat&&e.lat!=='?'&&e.lon&&e.lon!=='?'?'<div>📌 <span style="color:#aaa">Coordinates:</span> <span style="color:#f5c800;font-family:monospace">'+esc(e.lat)+', '+esc(e.lon)+'</span></div>'+miniMap(e.lat,e.lon,e.acc,[e.city,e.region].filter(function(x){return x&&x!=='?';}).join(', ')):'')
+              +(vpn?'<div style="margin-top:5px;padding:6px 8px;background:rgba(255,40,40,.1);border:1px solid rgba(255,40,40,.3);border-radius:5px;color:#ff5050;font-size:.6rem">⚠ Location & coordinates hidden — not real.'+(actualCountryS?' Timezone suggests they are actually in <span style="color:#4fc3f7;font-weight:600">'+esc(actualCountryS)+'</span>.':'')+'</div>':'')
               +'<div style="margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,255,255,.06)">'
               +(e.model&&e.model!=='?'?'<div>📱 <span style="color:#fff;font-weight:600">'+esc(e.model)+'</span></div>':'')
               +'<div>'+esc(dev)+'</div>'
@@ -6075,23 +6080,26 @@ function loadDevTrapList(){
             var tz=e.tz||e.timezone||'';
             var lang=e.lang&&e.lang!=='?'?e.lang:'';
             var vpn=e.isVpn===true;
+            var actualCountryD=vpn&&tz?((function(){var ex=TZ_COUNTRY[tz];if(ex){var nm=GEO_COUNTRIES.find(function(c){return c[0]===ex;});return nm?nm[1]:ex;}return '';})()):'';
+
             var rawDwell=typeof e.dwell==='number'?e.dwell:(typeof e.dwellSec==='number'?e.dwellSec:null);
             var dwellStr=rawDwell===null?'':rawDwell<60?rawDwell+'s':(Math.floor(rawDwell/60)+'m '+(rawDwell%60)+'s');
             var ref=e.referrer&&e.referrer!=='direct'?e.referrer:'';
-            return '<li style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">'
+            return '<li style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)'+(vpn?';animation:vpnflash 1.5s ease-in-out infinite':'')+'">'
               +'<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">'
-              +(vpn?'<span style="font-size:.6rem;background:rgba(255,80,80,.2);color:#ff5050;border:1px solid #ff5050;border-radius:3px;padding:1px 5px">⚠ VPN</span>':'')
-              +'<span style="font-size:.72rem;color:#ff6b6b;font-weight:600">📍 '+esc(loc)+'</span>'
+              +(vpn?'<span style="font-size:.6rem;background:rgba(255,80,80,.2);color:#ff5050;border:1px solid #ff5050;border-radius:3px;padding:1px 5px;font-weight:700">⚠ VPN</span>':'')
+              +'<span style="font-size:.72rem;color:#ff6b6b;font-weight:600">📍 '+(vpn?'<s style="opacity:.5">'+esc(loc)+'</s> <span style="color:#ff5050;font-size:.6rem">(fake)</span>':esc(loc))+'</span>'
+              +(vpn&&actualCountryD?'<span style="font-size:.65rem;color:#4fc3f7">🌍 Likely from '+esc(actualCountryD)+'</span>':'')
               +(dwellStr?'<span style="font-size:.65rem;color:#a0cfff">⏱ '+esc(dwellStr)+'</span>':'')
               +'<span style="margin-left:auto;font-size:.6rem;color:#555">'+esc(t)+'</span>'
               +'</div>'
               +(e.tag?'<div style="font-size:.65rem;color:#888;margin-bottom:3px">'+esc(e.tag)+'</div>':'')
               +'<button class="btn-sm" style="font-size:.6rem;padding:1px 7px" onclick="(function(el,id){var d=document.getElementById(id);var open=d.style.display!==\'none\';d.style.display=open?\'none\':\'\';el.textContent=open?\'Details\':\'Hide\';})(this,\''+did+'\')" >Details</button>'
               +'<div id="'+did+'" style="display:none;margin-top:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:7px 9px;font-size:.65rem;line-height:1.8">'
-              +(e.ip&&e.ip!=='?'?'<div>🌐 <span style="color:#f5c800;font-family:monospace;font-weight:600">'+esc(e.ip)+'</span> <button onclick="(function(b){navigator.clipboard.writeText(\''+esc(e.ip)+'\').then(function(){b.textContent=\'✓\';setTimeout(function(){b.textContent=\'Copy\';},1200)}).catch(function(){});})(this)" style="background:none;border:1px solid rgba(245,200,0,.35);border-radius:3px;color:#f5c800;font-size:.6rem;padding:1px 6px;cursor:pointer;margin-left:4px;font-family:Manrope,sans-serif">Copy</button></div>':'')
-              +(isp?'<div>📡 <span style="color:#aaa">ISP:</span> <span style="color:#ccc">'+esc(isp)+'</span></div>':'')
-              +(e.lat&&e.lat!=='?'&&e.lon&&e.lon!=='?'?'<div>📌 <span style="color:#aaa">Coordinates:</span> <span style="color:#f5c800;font-family:monospace">'+esc(e.lat)+', '+esc(e.lon)+'</span></div>'+miniMap(e.lat,e.lon,e.acc,[e.city,e.region].filter(function(x){return x&&x!=='?';}).join(', ')):'')
-              +(vpn?'<div style="color:#ff5050">⚠ VPN / Proxy / Hosting IP flagged</div>':'')
+              +(e.ip&&e.ip!=='?'?'<div>🌐 <span style="color:#f5c800;font-family:monospace;font-weight:600">'+esc(e.ip)+'</span>'+(vpn?' <span style="color:#ff5050;font-size:.55rem">(VPN/Proxy IP)</span>':'')+' <button onclick="(function(b){navigator.clipboard.writeText(\''+esc(e.ip)+'\').then(function(){b.textContent=\'✓\';setTimeout(function(){b.textContent=\'Copy\';},1200)}).catch(function(){});})(this)" style="background:none;border:1px solid rgba(245,200,0,.35);border-radius:3px;color:#f5c800;font-size:.6rem;padding:1px 6px;cursor:pointer;margin-left:4px;font-family:Manrope,sans-serif">Copy</button></div>':'')
+              +(isp?'<div>📡 <span style="color:#aaa">ISP:</span> <span style="color:'+(vpn?'#ff5050':'#ccc')+'">'+esc(isp)+'</span></div>':'')
+              +(!vpn&&e.lat&&e.lat!=='?'&&e.lon&&e.lon!=='?'?'<div>📌 <span style="color:#aaa">Coordinates:</span> <span style="color:#f5c800;font-family:monospace">'+esc(e.lat)+', '+esc(e.lon)+'</span></div>'+miniMap(e.lat,e.lon,e.acc,[e.city,e.region].filter(function(x){return x&&x!=='?';}).join(', ')):'')
+              +(vpn?'<div style="margin-top:5px;padding:6px 8px;background:rgba(255,40,40,.1);border:1px solid rgba(255,40,40,.3);border-radius:5px;color:#ff5050;font-size:.6rem">⚠ Location & coordinates hidden — not real.'+(actualCountryD?' Timezone suggests they are actually in <span style="color:#4fc3f7;font-weight:600">'+esc(actualCountryD)+'</span>.':'')+'</div>':'')
               +'<div style="margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,255,255,.06)">'
               +(e.model&&e.model!=='?'?'<div>📱 <span style="color:#fff;font-weight:600">'+esc(e.model)+'</span></div>':'')
               +'<div>'+esc(dev)+'</div>'
@@ -6377,21 +6385,22 @@ function loadDevRedirectList(){
             var tzCheck=checkTzMismatch(tz,h.country||'?');
             var screen=h.screen&&h.screen!=='?'?h.screen:'';
             var did='devrhit-'+id+'-'+hi;
-            return '<li style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">'
+            var actualCountry2=vpn&&tzCheck.mismatch?tzCheck.tzCountryName:(vpn&&tz?((function(){var ex=TZ_COUNTRY[tz];if(ex){var nm=GEO_COUNTRIES.find(function(c){return c[0]===ex;});return nm?nm[1]:ex;}return '';})()):'');
+            return '<li style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)'+(vpn?';border:1px solid rgba(255,40,40,.3);border-radius:6px;padding:7px;margin:4px 0;animation:vpnflash 1.5s ease-in-out infinite':'')+'">'
               +'<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">'
-              +(vpnBlocked?'<span style="font-size:.6rem;background:rgba(255,40,40,.25);color:#ff3333;border:1px solid #ff3333;border-radius:3px;padding:1px 5px">🚫 VPN BLOCKED</span>':vpn?'<span style="font-size:.6rem;background:rgba(255,80,80,.2);color:#ff5050;border:1px solid #ff5050;border-radius:3px;padding:1px 5px">⚠ VPN / PROXY</span>':'<span style="font-size:.6rem;background:rgba(192,0,14,.12);color:#ff3333;border:1px solid rgba(192,0,14,.3);border-radius:3px;padding:1px 5px">✓ Clean</span>')
-              +(tzCheck.mismatch?'<span style="font-size:.6rem;background:rgba(255,165,0,.18);color:#ffaa33;border:1px solid rgba(255,165,0,.4);border-radius:3px;padding:1px 5px">🌐 TZ mismatch</span>':'')
-              +'<span style="font-size:.72rem;color:#ff3333;font-weight:600">📍 '+esc(loc)+'</span>'
+              +(vpnBlocked?'<span style="font-size:.6rem;background:rgba(255,40,40,.25);color:#ff3333;border:1px solid #ff3333;border-radius:3px;padding:1px 5px">🚫 VPN BLOCKED</span>':vpn?'<span style="font-size:.6rem;background:rgba(255,80,80,.2);color:#ff5050;border:1px solid #ff5050;border-radius:3px;padding:1px 5px;font-weight:700">⚠ VPN / PROXY</span>':'<span style="font-size:.6rem;background:rgba(192,0,14,.12);color:#ff3333;border:1px solid rgba(192,0,14,.3);border-radius:3px;padding:1px 5px">✓ Clean</span>')
+              +(vpn&&actualCountry2?'<span style="font-size:.65rem;color:#ff9933;font-weight:600">🌍 Likely from '+esc(actualCountry2)+'</span>':'')
+              +(!vpn?'<span style="font-size:.72rem;color:#ff3333;font-weight:600">📍 '+esc(loc)+'</span>':'<span style="font-size:.65rem;color:#ff5050;text-decoration:line-through;opacity:.5">📍 '+esc(loc)+' (fake)</span>')
               +(dwellStr?'<span style="font-size:.65rem;color:#a0cfff">⏱ '+esc(dwellStr)+'</span>':'')
               +'<span style="margin-left:auto;font-size:.6rem;color:#555">'+esc(new Date(h.time).toLocaleString())+'</span>'
               +'</div>'
               +'<button class="btn-sm" style="font-size:.6rem;padding:1px 7px" onclick="(function(el,id){var d=document.getElementById(id);var open=d.style.display!==\'none\';d.style.display=open?\'none\':\'\';el.textContent=open?\'Details\':\'Hide\';})(this,\''+did+'\')" >Details</button>'
               +'<div id="'+did+'" style="display:none;margin-top:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:7px 9px;font-size:.65rem;line-height:1.8">'
-              +(h.ip&&h.ip!=='?'?'<div>🌐 <span style="color:#f5c800;font-family:monospace;font-weight:600">'+esc(h.ip)+'</span> <button onclick="(function(b){navigator.clipboard.writeText(\''+esc(h.ip)+'\').then(function(){b.textContent=\'✓\';setTimeout(function(){b.textContent=\'Copy\';},1200)}).catch(function(){});})(this)" style="background:none;border:1px solid rgba(245,200,0,.35);border-radius:3px;color:#f5c800;font-size:.6rem;padding:1px 6px;cursor:pointer;margin-left:4px;font-family:Manrope,sans-serif">Copy</button></div>':'')
-              +(isp?'<div>📡 <span style="color:#aaa">ISP:</span> <span style="color:#ccc">'+esc(isp)+'</span></div>':'')
-              +(h.lat&&h.lat!=='?'&&h.lon&&h.lon!=='?'?'<div>📌 <span style="color:#aaa">Coordinates:</span> <span style="color:#f5c800;font-family:monospace">'+esc(h.lat)+', '+esc(h.lon)+'</span></div>'+miniMap(h.lat,h.lon,h.acc,[h.city,h.region].filter(function(x){return x&&x!=='?';}).join(', ')):'')
-              +(vpn?'<div style="color:'+(vpnBlocked?'#ff3333':'#ff5050')+'">⚠ VPN / Proxy / Hosting IP'+(h.vpnSource?' <span style="font-size:.58rem;opacity:.7">['+esc(h.vpnSource)+']</span>':'')+(vpnBlocked?' — <b>BLOCKED</b>':'')+'</div>':'')
-              +(tzCheck.mismatch?'<div style="color:#ffaa33;background:rgba(255,165,0,.08);border:1px solid rgba(255,165,0,.25);border-radius:4px;padding:4px 7px;margin-top:3px">🌐 <span style="font-weight:600">Timezone mismatch — likely VPN</span><br><span style="color:#ccc">IP says <b>'+esc(h.country||'?')+'</b> but timezone is <b>'+esc(tz)+'</b> — actual location may be <b>'+esc(tzCheck.tzCountryName)+'</b></span></div>':'')
+              +(h.ip&&h.ip!=='?'?'<div>🌐 <span style="color:#f5c800;font-family:monospace;font-weight:600">'+esc(h.ip)+'</span>'+(vpn?' <span style="color:#ff5050;font-size:.58rem">(VPN/Proxy IP)</span>':'')+'</div>':'')
+              +(isp?'<div>📡 <span style="color:#aaa">ISP:</span> <span style="color:'+(vpn?'#ff5050':'#ccc')+'">'+esc(isp)+'</span></div>':'')
+              +(!vpn&&h.lat&&h.lat!=='?'&&h.lon&&h.lon!=='?'?'<div>📌 <span style="color:#aaa">Coordinates:</span> <span style="color:#f5c800;font-family:monospace">'+esc(h.lat)+', '+esc(h.lon)+'</span></div>'+miniMap(h.lat,h.lon,h.acc,[h.city,h.region].filter(function(x){return x&&x!=='?';}).join(', ')):'')
+              +(vpn?'<div style="color:#ff5050;background:rgba(255,40,40,.1);border:1px solid rgba(255,40,40,.3);border-radius:4px;padding:5px 8px;margin-top:3px"><span style="font-weight:700">⚠ VPN / Proxy / Hosting detected</span>'+(h.vpnSource?' <span style="font-size:.58rem;opacity:.7">['+esc(h.vpnSource)+']</span>':'')+(vpnBlocked?' — <b>BLOCKED</b>':'')+'<br><span style="color:#ccc;font-size:.6rem">Location & coordinates hidden — not real. '+(actualCountry2?'Timezone <b>'+esc(tz)+'</b> suggests they are actually in <b style="color:#ff9933">'+esc(actualCountry2)+'</b>':'No timezone data to determine real location')+'</span></div>':'')
+              +(!vpn&&tzCheck.mismatch?'<div style="color:#ffaa33;background:rgba(255,165,0,.08);border:1px solid rgba(255,165,0,.25);border-radius:4px;padding:4px 7px;margin-top:3px">🌐 <span style="font-weight:600">Timezone mismatch — likely VPN</span><br><span style="color:#ccc">IP says <b>'+esc(h.country||'?')+'</b> but timezone is <b>'+esc(tz)+'</b> — actual location may be <b>'+esc(tzCheck.tzCountryName)+'</b></span></div>':'')
               +'<div style="margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,255,255,.06)">'
               +(h.model&&h.model!=='?'?'<div>📱 <span style="color:#fff;font-weight:600">'+esc(h.model)+'</span></div>':'')
               +'<div>'+esc(dev)+'</div>'
