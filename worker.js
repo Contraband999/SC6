@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.1.0
+// SC6 Redirect Tracker Worker — v2.2.0
 // Deploy at: media.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.1.0';
+const SC6_VERSION = '2.2.0';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -183,6 +183,71 @@ function parseReferer(ref) {
   }
 }
 
+// ── Video link helpers ──────────────────────────────────────────────
+// Detect a YouTube target and pull out the video id (+ optional start time).
+// Handles watch, youtu.be, shorts, embed, live, m./music. subdomains.
+function parseYouTube(target) {
+  if (!target) return null;
+  try {
+    const u = new URL(target);
+    const host = u.hostname.replace(/^www\./, '').replace(/^m\./, '').replace(/^music\./, '');
+    let id = null;
+    if (host === 'youtu.be') {
+      id = u.pathname.slice(1).split('/')[0];
+    } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      if (u.pathname === '/watch') id = u.searchParams.get('v');
+      else if (u.pathname.startsWith('/shorts/')) id = u.pathname.split('/')[2];
+      else if (u.pathname.startsWith('/embed/'))  id = u.pathname.split('/')[2];
+      else if (u.pathname.startsWith('/live/'))   id = u.pathname.split('/')[2];
+      else if (u.pathname.startsWith('/v/'))      id = u.pathname.split('/')[2];
+    }
+    if (!id || !/^[A-Za-z0-9_-]{6,20}$/.test(id)) return null;
+    let start = 0;
+    const t = u.searchParams.get('t') || u.searchParams.get('start');
+    if (t) {
+      if (/^\d+$/.test(t)) start = parseInt(t, 10);
+      else {
+        const mt = String(t).match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/);
+        if (mt) start = (parseInt(mt[1] || 0, 10) * 3600) + (parseInt(mt[2] || 0, 10) * 60) + parseInt(mt[3] || 0, 10);
+      }
+    }
+    return { id, start };
+  } catch (e) { return null; }
+}
+
+// Is this request a social / link-preview crawler (not a real visitor)?
+function isSocialCrawler(ua) {
+  if (!ua || ua === '?') return false;
+  return /facebookexternalhit|facebot|Twitterbot|TelegramBot|WhatsApp|Discordbot|Slackbot|Slack-ImgProxy|LinkedInBot|Pinterest|redditbot|Googlebot|Google-InspectionTool|bingbot|Applebot|SkypeUriPreview|vkShare|Embedly|Iframely|Mastodon|Pleroma|Snapchat|Viber|Line\/|KakaoTalk|DuckDuckBot|Yeti|W3C_Validator/i.test(ua);
+}
+
+// Escape a string for safe insertion into HTML attribute/text.
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Fetch YouTube title/author/thumbnail via oEmbed (no API key needed).
+// Falls back to a guaranteed hqdefault thumbnail, and upgrades to maxres if present.
+async function ytMeta(id) {
+  const out = { title: 'Watch video', author: '', thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` };
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}&format=json`, { signal: AbortSignal.timeout(2500) });
+    if (r.ok) {
+      const j = await r.json();
+      if (j.title) out.title = j.title;
+      if (j.author_name) out.author = j.author_name;
+      if (j.thumbnail_url) out.thumb = j.thumbnail_url;
+    }
+  } catch (e) {}
+  try {
+    const maxres = `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
+    const hr = await fetch(maxres, { method: 'HEAD', signal: AbortSignal.timeout(1500) });
+    if (hr.ok) out.thumb = maxres;
+  } catch (e) {}
+  return out;
+}
+
 async function writeLog(ws, linkId, entry) {
   const logUrl = `${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/redirectLogs/${encodeURIComponent(linkId)}.json`;
   try {
@@ -331,6 +396,78 @@ export default {
       }
     }
 
+    // ── Inline video player endpoint: GET /embed?v=<id>&ws=<code>&id=<linkId>[&t=secs] ──
+    // Served inside social-media inline players (og:video / twitter:player) and
+    // openable directly. Embeds the YouTube player full-bleed and tracks the play
+    // (dwell + geo) into the same workspace log as a normal redirect hit, so an
+    // in-feed play still counts. Crawlers scraping og:video are not logged.
+    if (url.pathname === '/embed') {
+      const vid = (url.searchParams.get('v') || '').replace(/[^A-Za-z0-9_-]/g, '');
+      const ews = url.searchParams.get('ws') || 'void-alpha';
+      const eid = url.searchParams.get('id') || '';
+      const estart = parseInt(url.searchParams.get('t') || '0', 10) || 0;
+      if (!vid) return new Response('Not found', { status: 404 });
+      const ua = request.headers.get('User-Agent') || '?';
+      const embedSrc = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&playsinline=1&rel=0${estart ? ('&start=' + estart) : ''}`;
+
+      let logKey = null;
+      if (eid && !isSocialCrawler(ua)) {
+        const cf  = request.cf || {};
+        const ip  = request.headers.get('CF-Connecting-IP') || '?';
+        const isp = cf.asOrganization || '?';
+        let isVpn = false, vpnSource = 'keyword';
+        const vr = await queryVpnApi(ip, env.VPNAPI_KEY);
+        if (vr) { isVpn = vr.vpn || vr.proxy || vr.tor || vr.relay; vpnSource = 'vpnapi'; }
+        else    { isVpn = detectVpnByKeyword(isp); }
+        const referer = request.headers.get('Referer') || '?';
+        const entry = {
+          time: new Date().toISOString(),
+          ip, country: cf.country || '?', city: cf.city || '?', region: cf.region || '?',
+          timezone: cf.timezone || '?', isp, asn: cf.asn ? String(cf.asn) : '?',
+          lat: cf.latitude ? String(cf.latitude) : '?', lon: cf.longitude ? String(cf.longitude) : '?',
+          isVpn, vpnSource,
+          os: getOS(ua), browser: getBrowser(ua), device: getDeviceType(ua),
+          model: getDeviceModel(ua) || undefined,
+          lang: (request.headers.get('Accept-Language') || '?').split(',')[0],
+          referer, refSource: parseReferer(referer), ua,
+          linkId: eid, param: 'yt', playedInline: true, dwell: null
+        };
+        try {
+          const logUrl = `${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ews)}/redirectLogs/${encodeURIComponent(eid)}.json`;
+          const r = await fetch(logUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) });
+          if (r.ok) { const j = await r.json(); logKey = j && j.name ? j.name : null; }
+        } catch (e) {}
+        ctx.waitUntil(writeExecLog({
+          time: entry.time, t: entry.time,
+          action: '▶ Inline video play',
+          detail: 'Link: ' + eid
+            + (entry.city !== '?' ? ' | ' + entry.city : '')
+            + (entry.country !== '?' ? ', ' + entry.country : '')
+            + (ip !== '?' ? ' | ' + ip : '')
+            + (isVpn ? ' | ⚠ VPN' : '')
+            + ' WS:' + ews,
+          who: 'visitor', tag: '?',
+          ip, country: entry.country, city: entry.city, region: entry.region,
+          os: entry.os, browser: entry.browser, device: entry.device, br: entry.browser
+        }));
+      }
+
+      const pingUrl = 'https://media.sharelink-1.workers.dev/ping';
+      const embHtml = `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style>
+</head><body>
+<iframe src="${esc(embedSrc)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+<script>
+var _t=Date.now(),_ws=${JSON.stringify(ews)},_id=${JSON.stringify(eid)},_key=${JSON.stringify(logKey)};
+function ping(d){if(!_key)return;try{fetch(${JSON.stringify(pingUrl)},{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ws:_ws,linkId:_id,logKey:_key,dwell:d})});}catch(e){}}
+window.addEventListener('pagehide',function(){ping(Math.round((Date.now()-_t)/1000));},{capture:true});
+window.addEventListener('beforeunload',function(){ping(Math.round((Date.now()-_t)/1000));});
+</script>
+</body></html>`;
+      return new Response(embHtml, { status: 200, headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+
     if (url.pathname !== '/r') {
       return new Response('Not found', { status: 404 });
     }
@@ -367,6 +504,56 @@ export default {
     } catch(e) {}
 
     if (!target) return new Response('Link expired', { status: 410 });
+
+    // ── Video link compatibility ──
+    // If the target is a YouTube video AND this request is a social / link-preview
+    // crawler, serve a rich video card (real title + thumbnail + inline player)
+    // instead of the tracking bridge, so the converted link unfurls and plays like
+    // the original YouTube link. Real visitors fall through to the bridge below.
+    const uaForCard = request.headers.get('User-Agent') || '?';
+    const ytInfo = parseYouTube(target);
+    if (ytInfo && isSocialCrawler(uaForCard)) {
+      const meta = await ytMeta(ytInfo.id);
+      const embedUrl = `https://media.sharelink-1.workers.dev/embed?v=${encodeURIComponent(ytInfo.id)}&ws=${encodeURIComponent(ws)}&id=${encodeURIComponent(resolvedId)}${ytInfo.start ? ('&t=' + ytInfo.start) : ''}`;
+      const crawler = (uaForCard.match(/facebookexternalhit|Twitterbot|TelegramBot|WhatsApp|Discordbot|Slackbot|LinkedInBot|Pinterest|redditbot|Googlebot|bingbot|Applebot|SkypeUriPreview|Snapchat|Viber|Mastodon/i) || ['crawler'])[0];
+      ctx.waitUntil(writeExecLog({
+        time: new Date().toISOString(), t: new Date().toISOString(),
+        action: '🔗 Link preview generated',
+        detail: 'Video card served to ' + crawler + ' | Link: ' + resolvedId + ' WS:' + ws,
+        who: 'crawler', tag: '?'
+      }));
+      const title = esc(meta.title);
+      const desc  = esc(meta.author ? (meta.author + ' · YouTube') : 'YouTube');
+      const img   = esc(meta.thumb);
+      const emb   = esc(embedUrl);
+      const card = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title>
+<meta property="og:type" content="video.other">
+<meta property="og:site_name" content="YouTube">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${desc}">
+<meta property="og:image" content="${img}">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="720">
+<meta property="og:video" content="${emb}">
+<meta property="og:video:url" content="${emb}">
+<meta property="og:video:secure_url" content="${emb}">
+<meta property="og:video:type" content="text/html">
+<meta property="og:video:width" content="1280">
+<meta property="og:video:height" content="720">
+<meta name="twitter:card" content="player">
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:description" content="${desc}">
+<meta name="twitter:image" content="${img}">
+<meta name="twitter:player" content="${emb}">
+<meta name="twitter:player:width" content="1280">
+<meta name="twitter:player:height" content="720">
+</head><body style="margin:0;background:#000">
+<a href="${emb}" style="color:#fff">${title}</a>
+</body></html>`;
+      return new Response(card, { status: 200, headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+    }
 
     // Gather visitor info — geo from request.cf, rest from headers
     const cf        = request.cf || {};
