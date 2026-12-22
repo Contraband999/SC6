@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.2.0
+// SC6 Redirect Tracker Worker — v2.3.0
 // Deploy at: media.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.2.0';
+const SC6_VERSION = '2.3.0';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -248,6 +248,82 @@ async function ytMeta(id) {
   return out;
 }
 
+// Generic oEmbed fetcher (title / author / thumbnail from a provider).
+async function fetchOembed(endpoint) {
+  try {
+    const r = await fetch(endpoint, { signal: AbortSignal.timeout(2500), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SC6)' } });
+    if (r.ok) return await r.json();
+  } catch (e) {}
+  return null;
+}
+
+function parseVimeo(target) {
+  try {
+    const u = new URL(target);
+    const host = u.hostname.replace(/^www\./, '');
+    if (host === 'vimeo.com') { const m = u.pathname.match(/^\/(\d{6,})/); if (m) return { id: m[1] }; }
+    if (host === 'player.vimeo.com') { const m = u.pathname.match(/^\/video\/(\d{6,})/); if (m) return { id: m[1] }; }
+  } catch (e) {}
+  return null;
+}
+
+function parseTikTok(target) {
+  try {
+    const u = new URL(target);
+    const host = u.hostname.replace(/^www\./, '');
+    if (/(^|\.)tiktok\.com$/.test(host)) {
+      const m = u.pathname.match(/\/video\/(\d{6,})/);
+      return { id: m ? m[1] : null, url: target };  // short links (vm./vt.) resolve via oEmbed
+    }
+  } catch (e) {}
+  return null;
+}
+
+function parseFileVideo(target) {
+  try {
+    const u = new URL(target);
+    if (!/^https?:$/.test(u.protocol)) return null;
+    const m = u.pathname.match(/\.(mp4|webm|mov|m4v)$/i);
+    if (m) return { url: target, ext: m[1].toLowerCase() };
+  } catch (e) {}
+  return null;
+}
+
+// Dispatcher — identify a video target and its provider.
+function parseVideo(target) {
+  const yt = parseYouTube(target);  if (yt) return { kind: 'yt', id: yt.id, start: yt.start };
+  const vm = parseVimeo(target);    if (vm) return { kind: 'vm', id: vm.id };
+  const tt = parseTikTok(target);   if (tt) return { kind: 'tt', id: tt.id, url: tt.url };
+  const fl = parseFileVideo(target); if (fl) return { kind: 'file', url: fl.url, ext: fl.ext };
+  return null;
+}
+
+// Title / author / thumbnail for a parsed video (may resolve a missing TikTok id).
+async function videoMeta(info) {
+  if (info.kind === 'yt') { const m = await ytMeta(info.id); m.site = 'YouTube'; return m; }
+  const out = { title: 'Watch video', author: '', thumb: '', site: 'Video' };
+  if (info.kind === 'vm') {
+    out.site = 'Vimeo';
+    const j = await fetchOembed(`https://vimeo.com/api/oembed.json?url=${encodeURIComponent('https://vimeo.com/' + info.id)}`);
+    if (j) { if (j.title) out.title = j.title; if (j.author_name) out.author = j.author_name; if (j.thumbnail_url) out.thumb = j.thumbnail_url; }
+    return out;
+  }
+  if (info.kind === 'tt') {
+    out.site = 'TikTok';
+    const j = await fetchOembed(`https://www.tiktok.com/oembed?url=${encodeURIComponent(info.url)}`);
+    if (j) {
+      if (j.title) out.title = j.title; if (j.author_name) out.author = j.author_name; if (j.thumbnail_url) out.thumb = j.thumbnail_url;
+      if (!info.id) { const m = (j.html || '').match(/data-video-id="(\d+)"/) || (j.html || '').match(/\/video\/(\d+)/); if (m) info.id = m[1]; }
+    }
+    return out;
+  }
+  if (info.kind === 'file') {
+    try { const u = new URL(info.url); out.title = decodeURIComponent(u.pathname.split('/').pop() || 'Video'); } catch (e) { out.title = 'Video'; }
+    return out;
+  }
+  return out;
+}
+
 async function writeLog(ws, linkId, entry) {
   const logUrl = `${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/redirectLogs/${encodeURIComponent(linkId)}.json`;
   try {
@@ -396,19 +472,28 @@ export default {
       }
     }
 
-    // ── Inline video player endpoint: GET /embed?v=<id>&ws=<code>&id=<linkId>[&t=secs] ──
-    // Served inside social-media inline players (og:video / twitter:player) and
-    // openable directly. Embeds the YouTube player full-bleed and tracks the play
-    // (dwell + geo) into the same workspace log as a normal redirect hit, so an
-    // in-feed play still counts. Crawlers scraping og:video are not logged.
+    // ── Inline video player endpoint ──
+    // GET /embed?<v=ytId | vm=vimeoId | tt=tiktokId | file=encodedUrl>&ws=<code>&id=<linkId>[&t=secs]
+    // Served inside social inline players (og:video / twitter:player) and openable
+    // directly. Plays the video full-bleed and tracks the play (dwell + geo) into the
+    // same workspace log as a normal hit. Crawlers scraping og:video are not logged.
     if (url.pathname === '/embed') {
-      const vid = (url.searchParams.get('v') || '').replace(/[^A-Za-z0-9_-]/g, '');
       const ews = url.searchParams.get('ws') || 'void-alpha';
       const eid = url.searchParams.get('id') || '';
       const estart = parseInt(url.searchParams.get('t') || '0', 10) || 0;
-      if (!vid) return new Response('Not found', { status: 404 });
       const ua = request.headers.get('User-Agent') || '?';
-      const embedSrc = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&playsinline=1&rel=0${estart ? ('&start=' + estart) : ''}`;
+
+      // Resolve provider → media to embed
+      let prov = null, embedSrc = null, fileSrc = null;
+      const pv   = (url.searchParams.get('v')  || '').replace(/[^A-Za-z0-9_-]/g, '');
+      const pvm  = (url.searchParams.get('vm') || '').replace(/[^0-9]/g, '');
+      const ptt  = (url.searchParams.get('tt') || '').replace(/[^0-9]/g, '');
+      const pfile = url.searchParams.get('file') || '';
+      if (pv)        { prov = 'yt'; embedSrc = `https://www.youtube-nocookie.com/embed/${pv}?autoplay=1&playsinline=1&rel=0${estart ? ('&start=' + estart) : ''}`; }
+      else if (pvm)  { prov = 'vm'; embedSrc = `https://player.vimeo.com/video/${pvm}?autoplay=1&playsinline=1`; }
+      else if (ptt)  { prov = 'tt'; embedSrc = `https://www.tiktok.com/embed/v2/${ptt}`; }
+      else if (pfile) { try { const fu = new URL(pfile); if (/^https?:$/.test(fu.protocol)) { prov = 'file'; fileSrc = fu.href; } } catch (e) {} }
+      if (!prov) return new Response('Not found', { status: 404 });
 
       let logKey = null;
       if (eid && !isSocialCrawler(ua)) {
@@ -430,7 +515,7 @@ export default {
           model: getDeviceModel(ua) || undefined,
           lang: (request.headers.get('Accept-Language') || '?').split(',')[0],
           referer, refSource: parseReferer(referer), ua,
-          linkId: eid, param: 'yt', playedInline: true, dwell: null
+          linkId: eid, param: prov, playedInline: true, dwell: null
         };
         try {
           const logUrl = `${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ews)}/redirectLogs/${encodeURIComponent(eid)}.json`;
@@ -453,11 +538,14 @@ export default {
       }
 
       const pingUrl = 'https://media.sharelink-1.workers.dev/ping';
+      const player = prov === 'file'
+        ? `<video src="${esc(fileSrc)}" controls autoplay playsinline></video>`
+        : `<iframe src="${esc(embedSrc)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
       const embHtml = `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe,video{border:0;width:100%;height:100%;display:block;object-fit:contain}</style>
 </head><body>
-<iframe src="${esc(embedSrc)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+${player}
 <script>
 var _t=Date.now(),_ws=${JSON.stringify(ews)},_id=${JSON.stringify(eid)},_key=${JSON.stringify(logKey)};
 function ping(d){if(!_key)return;try{fetch(${JSON.stringify(pingUrl)},{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ws:_ws,linkId:_id,logKey:_key,dwell:d})});}catch(e){}}
@@ -506,51 +594,72 @@ window.addEventListener('beforeunload',function(){ping(Math.round((Date.now()-_t
     if (!target) return new Response('Link expired', { status: 410 });
 
     // ── Video link compatibility ──
-    // If the target is a YouTube video AND this request is a social / link-preview
-    // crawler, serve a rich video card (real title + thumbnail + inline player)
-    // instead of the tracking bridge, so the converted link unfurls and plays like
-    // the original YouTube link. Real visitors fall through to the bridge below.
+    // If the target is a video (YouTube, Vimeo, TikTok, or a direct video file) AND
+    // this request is a social / link-preview crawler, serve a rich video card
+    // (title + thumbnail + inline player) so the converted link unfurls and plays
+    // like the original. Real visitors fall through to the tracking bridge below.
     const uaForCard = request.headers.get('User-Agent') || '?';
-    const ytInfo = parseYouTube(target);
-    if (ytInfo && isSocialCrawler(uaForCard)) {
-      const meta = await ytMeta(ytInfo.id);
-      const embedUrl = `https://media.sharelink-1.workers.dev/embed?v=${encodeURIComponent(ytInfo.id)}&ws=${encodeURIComponent(ws)}&id=${encodeURIComponent(resolvedId)}${ytInfo.start ? ('&t=' + ytInfo.start) : ''}`;
+    const vinfo = parseVideo(target);
+    if (vinfo && isSocialCrawler(uaForCard)) {
+      const meta = await videoMeta(vinfo);  // may resolve a missing TikTok id
+      const siteName = meta.site || 'Video';
+      const base = 'https://media.sharelink-1.workers.dev/embed';
+      const tail = `&ws=${encodeURIComponent(ws)}&id=${encodeURIComponent(resolvedId)}`;
+      let embedUrl = null;
+      if (vinfo.kind === 'yt')                      embedUrl = `${base}?v=${encodeURIComponent(vinfo.id)}${vinfo.start ? ('&t=' + vinfo.start) : ''}${tail}`;
+      else if (vinfo.kind === 'vm')                 embedUrl = `${base}?vm=${encodeURIComponent(vinfo.id)}${tail}`;
+      else if (vinfo.kind === 'tt' && vinfo.id)     embedUrl = `${base}?tt=${encodeURIComponent(vinfo.id)}${tail}`;
+      else if (vinfo.kind === 'file')               embedUrl = `${base}?file=${encodeURIComponent(vinfo.url)}${tail}`;
+
       const crawler = (uaForCard.match(/facebookexternalhit|Twitterbot|TelegramBot|WhatsApp|Discordbot|Slackbot|LinkedInBot|Pinterest|redditbot|Googlebot|bingbot|Applebot|SkypeUriPreview|Snapchat|Viber|Mastodon/i) || ['crawler'])[0];
       ctx.waitUntil(writeExecLog({
         time: new Date().toISOString(), t: new Date().toISOString(),
         action: '🔗 Link preview generated',
-        detail: 'Video card served to ' + crawler + ' | Link: ' + resolvedId + ' WS:' + ws,
+        detail: 'Video card (' + siteName + ') served to ' + crawler + ' | Link: ' + resolvedId + ' WS:' + ws,
         who: 'crawler', tag: '?'
       }));
+
       const title = esc(meta.title);
-      const desc  = esc(meta.author ? (meta.author + ' · YouTube') : 'YouTube');
-      const img   = esc(meta.thumb);
-      const emb   = esc(embedUrl);
-      const card = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title}</title>
-<meta property="og:type" content="video.other">
-<meta property="og:site_name" content="YouTube">
-<meta property="og:title" content="${title}">
-<meta property="og:description" content="${desc}">
-<meta property="og:image" content="${img}">
-<meta property="og:image:width" content="1280">
-<meta property="og:image:height" content="720">
-<meta property="og:video" content="${emb}">
+      const desc  = esc(meta.author ? (meta.author + ' · ' + siteName) : siteName);
+      const emb   = embedUrl ? esc(embedUrl) : '';
+      // og:video — a direct file points straight at the file (native playback on
+      // Discord/Telegram); hosted providers point at our /embed html player.
+      const fileType = vinfo.kind === 'file' ? (vinfo.ext === 'mov' ? 'video/quicktime' : (vinfo.ext === 'm4v' ? 'video/mp4' : 'video/' + vinfo.ext)) : null;
+      const ogVideo = vinfo.kind === 'file'
+        ? `<meta property="og:video" content="${esc(vinfo.url)}">
+<meta property="og:video:url" content="${esc(vinfo.url)}">
+<meta property="og:video:secure_url" content="${esc(vinfo.url)}">
+<meta property="og:video:type" content="${fileType}">
+<meta property="og:video:width" content="1280">
+<meta property="og:video:height" content="720">`
+        : (emb ? `<meta property="og:video" content="${emb}">
 <meta property="og:video:url" content="${emb}">
 <meta property="og:video:secure_url" content="${emb}">
 <meta property="og:video:type" content="text/html">
 <meta property="og:video:width" content="1280">
-<meta property="og:video:height" content="720">
-<meta name="twitter:card" content="player">
-<meta name="twitter:title" content="${title}">
-<meta name="twitter:description" content="${desc}">
-<meta name="twitter:image" content="${img}">
+<meta property="og:video:height" content="720">` : '');
+      const ogImg = meta.thumb ? `<meta property="og:image" content="${esc(meta.thumb)}">
+<meta name="twitter:image" content="${esc(meta.thumb)}">` : '';
+      const twPlayer = emb
+        ? `<meta name="twitter:card" content="player">
 <meta name="twitter:player" content="${emb}">
 <meta name="twitter:player:width" content="1280">
-<meta name="twitter:player:height" content="720">
+<meta name="twitter:player:height" content="720">`
+        : `<meta name="twitter:card" content="summary_large_image">`;
+      const card = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title>
+<meta property="og:type" content="video.other">
+<meta property="og:site_name" content="${esc(siteName)}">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${desc}">
+${ogImg}
+${ogVideo}
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:description" content="${desc}">
+${twPlayer}
 </head><body style="margin:0;background:#000">
-<a href="${emb}" style="color:#fff">${title}</a>
+<a href="${emb || esc(target)}" style="color:#fff">${title}</a>
 </body></html>`;
       return new Response(card, { status: 200, headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
     }
