@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.3.0
+// SC6 Redirect Tracker Worker — v2.4.0
 // Deploy at: media.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.3.0';
+const SC6_VERSION = '2.4.0';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -898,6 +898,20 @@ button:active{opacity:.8}
     } catch(e) {}
 
     ctx.waitUntil(writeExecLog(execEntry));
+
+    // ── Media-player / URL-resolver compatibility ──
+    // Players that turn a URL into a stream (yt-dlp-based resolvers, direct media
+    // players, etc.) don't run JavaScript, so they can't follow the HTML bridge
+    // below. For those clients send a real HTTP 302 to the target — the hit is
+    // already logged above, so tracking still works; we just skip the dwell/geo
+    // pings (a media player has no page to measure dwell on). Interactive browsers
+    // (Accept: text/html) still get the full bridge.
+    const acceptsHtml = (request.headers.get('Accept') || '').includes('text/html');
+    const isMediaClient = !acceptsHtml ||
+      /yt-dlp|youtube-dl|\bVLC\b|Lavf|FFmpeg|AVPro|UnityPlayer|ExoPlayer|Stagefright|libmpv|\bmpv\b|GStreamer|AppleCoreMedia|NSPlayer|MediaPlayer/i.test(ua);
+    if (isMediaClient) {
+      return new Response(null, { status: 302, headers: { 'Location': target, 'Cache-Control': 'no-store' } });
+    }
 
     // Serve an HTML bridge page that records dwell time then redirects.
     // - Attach pagehide/beforeunload listeners FIRST so they're wired before navigation starts
