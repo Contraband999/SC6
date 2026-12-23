@@ -451,62 +451,19 @@ function spawnParticles(x,y,count,color){
     particles.push({x:x,y:y,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,life:1,color:color,size:1+Math.random()*2});
   }
 }
-// short hex/code snippets that fly inward and converge on a point — used
-// once when the SC6 title first appears, selling the "data assembling into
-// the logo" idea
-var dataFrags=[];
-var FRAG_SAMPLES=['0x4F2','FF3C','1010','#A91','SC6_','0x88','KEY9','3E7D','ROOT','0x1C'];
-function spawnDataFrags(x,y,count){
-  for(var fi=0;fi<count;fi++){
-    var ang=Math.random()*Math.PI*2;
-    var dist=80+Math.random()*180;
-    var sx=x+Math.cos(ang)*dist,sy=y+Math.sin(ang)*dist;
-    dataFrags.push({
-      x:sx,y:sy,tx:x,ty:y,life:1,
-      text:FRAG_SAMPLES[Math.floor(Math.random()*FRAG_SAMPLES.length)]
-    });
-  }
-}
 
 // glitch scanlines
 var glitchLines=[];
 for(var gi=0;gi<8;gi++)glitchLines.push({y:Math.random()*H,h:1+Math.random()*3,speed:200+Math.random()*400,alpha:0});
 
-// lightning bolts persist for a short lifespan so a strike actually reads
-// (a single-frame flash at 60fps is invisible) — spawned during gateway spin-up
-var lightningBolts=[];
-var lastBoltAt=-99;
-function maybeSpawnBolt(elapsed,circleR,cx,cy){
-  if(elapsed-lastBoltAt<0.4)return;
-  if(Math.random()>=0.09)return;
-  lastBoltAt=elapsed;
-  var lAng=Math.random()*Math.PI*2;
-  var lx=cx+Math.cos(lAng)*circleR,ly=cy+Math.sin(lAng)*circleR;
-  var lAng2=lAng+Math.PI*(.6+Math.random()*.8);
-  var lx2=cx+Math.cos(lAng2)*circleR,ly2=cy+Math.sin(lAng2)*circleR;
-  var pts=[{x:lx,y:ly}];
-  var segs=7;
-  for(var lsi=1;lsi<=segs;lsi++){
-    var lt=lsi/segs;
-    pts.push({x:lx+(lx2-lx)*lt+(Math.random()-.5)*circleR*.3,y:ly+(ly2-ly)*lt+(Math.random()-.5)*circleR*.3});
-  }
-  lightningBolts.push({pts:pts,life:1});
-}
-
 // timing — extended with terminal phase
 var P_TERM=0,P_TERM_END=4.0;
 var P_CODE=4.0,P_SC6=4.5,P_KW=5.5,P_SPIN=8.0,P_SLIDE=10.2,P_MORPH=11.5,P_FLASH=12.8,P_END=13.6;
 var introOver=false;
-var sc6FragSpawned=false;
 
 // intro is unskippable — plays fully every time
 
 // ══════════ INTRO SOUND ENGINE ══════════
-// Master bus: dry path → soft-knee compressor (glues layered voices into one
-// thick sound instead of a stack of thin beeps) + a parallel procedural
-// reverb send (impulse response synthesized on the fly — no audio files) for
-// depth/weight. Every voice below is layered with a detuned unison partner
-// and/or a sub-octave for body, the way a real sound-design pass would do it.
 var iACtx=null,iAGain=null,iComp=null,iConv=null,iSat=null;
 var iSndStarted=false;
 // cheap soft-clip waveshaper curve — adds real harmonic grit (audible on any
@@ -827,7 +784,7 @@ var iTickTimer=0;
 var kwData=[];
 for(var ki=0;ki<keywords.length;ki++){
   var ang=(ki/keywords.length)*Math.PI*2-Math.PI/2;
-  kwData.push({word:keywords[ki],angle:ang,spawned:false});
+  kwData.push({word:keywords[ki],angle:ang});
 }
 
 // eye shape path (matches the real eye: shape = pow(max(0,1-ax*ax),.6))
@@ -942,58 +899,6 @@ function drawIntro(now){
   if(elapsed<P_TERM_END+0.5){
     var termAlpha=1;
     if(elapsed>P_TERM_END)termAlpha=Math.max(0,1-(elapsed-P_TERM_END)/0.5);
-    // the radar finishes fading out BEFORE code-rain starts (P_CODE===P_TERM_END)
-    // so the two don't visually overlap/collide
-    var radarAlpha=Math.max(0,1-Math.max(0,elapsed-(P_TERM_END-0.4))/0.4);
-
-    if(radarAlpha>0){
-      // radar sweep — a rotating beam with a bright leading edge and a long
-      // fading trail, clearly visible behind the text (not just a texture)
-      var radR=Math.max(W,H)*.75;
-      var sweepAng=elapsed*1.3;
-      for(var swi=0;swi<40;swi++){
-        var trailAng=sweepAng-swi*0.045;
-        var trailA=(1-swi/40)*.16*radarAlpha;
-        ctx.beginPath();
-        ctx.moveTo(cx,cy);
-        ctx.arc(cx,cy,radR,trailAng,trailAng+.045);
-        ctx.closePath();
-        ctx.fillStyle='rgba(192,0,14,'+trailA.toFixed(3)+')';
-        ctx.fill();
-      }
-      // bright leading edge line of the sweep
-      ctx.beginPath();
-      ctx.moveTo(cx,cy);
-      ctx.lineTo(cx+Math.cos(sweepAng)*radR,cy+Math.sin(sweepAng)*radR);
-      ctx.strokeStyle='rgba(255,70,60,'+(0.5*radarAlpha).toFixed(3)+')';
-      ctx.lineWidth=2;
-      ctx.shadowColor='rgba(255,40,30,'+(0.6*radarAlpha).toFixed(3)+')';
-      ctx.shadowBlur=16;
-      ctx.stroke();
-      ctx.shadowBlur=0;ctx.shadowColor='transparent';
-      // concentric radar rings, clearly visible
-      for(var rri=1;rri<=4;rri++){
-        ctx.beginPath();
-        ctx.arc(cx,cy,radR*rri/4,0,Math.PI*2);
-        ctx.strokeStyle='rgba(192,0,14,'+(0.14*radarAlpha).toFixed(3)+')';
-        ctx.lineWidth=1;
-        ctx.stroke();
-      }
-      // a radar blip that lights up whenever the sweep crosses a keyword slot
-      for(var bki=0;bki<keywords.length;bki++){
-        var bkAng=((bki/keywords.length)*Math.PI*2-Math.PI/2)%(Math.PI*2);
-        var sweepNorm=sweepAng%(Math.PI*2);
-        var diff=Math.abs(((sweepNorm-bkAng+Math.PI)%(Math.PI*2))-Math.PI);
-        if(diff<0.12){
-          var blipR=radR*.55;
-          var bx=cx+Math.cos(bkAng)*blipR,by=cy+Math.sin(bkAng)*blipR;
-          ctx.beginPath();ctx.arc(bx,by,4,0,Math.PI*2);
-          ctx.fillStyle='rgba(255,90,70,'+(radarAlpha*(1-diff/0.12)*.8).toFixed(2)+')';
-          ctx.shadowColor='rgba(255,60,40,.9)';ctx.shadowBlur=10;
-          ctx.fill();ctx.shadowBlur=0;ctx.shadowColor='transparent';
-        }
-      }
-    }
 
     // CRT scanline effect
     for(var sy=0;sy<H;sy+=3){
@@ -1090,22 +995,6 @@ function drawIntro(now){
         ctx.fillRect(0,gl.y,W,gl.h);
       }
     }
-
-    // RGB-split datamosh slice — a classic, unmistakable "digital glitch"
-    // beat: a horizontal band gets a red copy nudged left and a cyan copy
-    // nudged right, every second or so
-    if(Math.random()<.018){
-      var sliceY=Math.random()*H;
-      var sliceH=8+Math.random()*26;
-      var shift=4+Math.random()*10;
-      ctx.save();
-      ctx.beginPath();ctx.rect(0,sliceY,W,sliceH);ctx.clip();
-      ctx.fillStyle='rgba(255,40,40,.35)';
-      ctx.fillRect(-shift,sliceY,W,sliceH);
-      ctx.fillStyle='rgba(40,220,255,.3)';
-      ctx.fillRect(shift,sliceY,W,sliceH);
-      ctx.restore();
-    }
   }
 
   // ══════════ SC6 TITLE ══════════
@@ -1117,15 +1006,6 @@ function drawIntro(now){
     var sc6Size=Math.min(W*.22,90);
     ctx.font='800 '+sc6Size+'px "Manrope",sans-serif';
     ctx.textAlign='center';ctx.textBaseline='middle';
-
-    // punch-zoom: title overshoots big then settles to normal size —
-    // a very visible "pop" on entrance instead of a plain fade-in
-    var punch=1;
-    if(sc6In<1)punch=1+(1-sc6In)*(1-sc6In)*0.9;
-    ctx.save();
-    ctx.translate(cx,cy);
-    ctx.scale(punch,punch);
-    ctx.translate(-cx,-cy);
 
     if(sc6In<1){
       // chromatic aberration on entrance
@@ -1143,7 +1023,6 @@ function drawIntro(now){
     ctx.shadowColor='rgba(255,255,255,'+(0.12*sc6A).toFixed(2)+')';
     ctx.fillText('SC6',cx,cy);
     ctx.shadowBlur=0;ctx.shadowColor='transparent';
-    ctx.restore();
 
     // pulsing ring behind SC6
     var ringR=sc6Size*.9;
@@ -1175,11 +1054,6 @@ function drawIntro(now){
       var a=fadeIn*kwAlpha;
       if(a<=0)continue;
       var ang=kw.angle+spinAngle;
-      // tiny particle pop the instant each keyword appears
-      if(!kw.spawned){
-        kw.spawned=true;
-        spawnParticles(cx+Math.cos(ang)*circleR,cy+Math.sin(ang)*circleR,6,'79,255,204');
-      }
       var redMix=elapsed>P_SPIN?Math.min(1,(elapsed-P_SPIN)/1.8):0;
       var kr=Math.floor(79+(192-79)*redMix);
       var kg=Math.floor(255-255*redMix);
@@ -1277,9 +1151,6 @@ function drawIntro(now){
           ctx.lineWidth=ti2%6===0?2:1;
           ctx.stroke();
         }
-        // jagged lightning streak arcing across the gateway — extra energy
-        // during the spin-up/portal-forming moment (persists a few frames)
-        maybeSpawnBolt(elapsed,circleR,cx,cy);
       }
     }
   }
@@ -1373,22 +1244,6 @@ function drawIntro(now){
     ctx.fillRect(pp.x-pp.size/2,pp.y-pp.size/2,pp.size,pp.size);
   }
 
-  // ══════════ LIGHTNING BOLTS (persist a few frames, visibly bright) ══════════
-  for(var lbi=lightningBolts.length-1;lbi>=0;lbi--){
-    var lb=lightningBolts[lbi];
-    lb.life-=realDt*4.5;
-    if(lb.life<=0){lightningBolts.splice(lbi,1);continue;}
-    ctx.beginPath();
-    ctx.moveTo(lb.pts[0].x,lb.pts[0].y);
-    for(var lpi=1;lpi<lb.pts.length;lpi++)ctx.lineTo(lb.pts[lpi].x,lb.pts[lpi].y);
-    ctx.strokeStyle='rgba(255,230,230,'+Math.min(1,lb.life*1.3).toFixed(2)+')';
-    ctx.lineWidth=2.5;
-    ctx.shadowColor='rgba(255,60,40,'+Math.min(1,lb.life).toFixed(2)+')';
-    ctx.shadowBlur=22;
-    ctx.stroke();
-    ctx.shadowBlur=0;ctx.shadowColor='transparent';
-  }
-
   // ══════════ SCREEN FLASH ══════════
   if(elapsed>P_FLASH&&elapsed<P_FLASH+0.5){
     var flashE=elapsed-P_FLASH;
@@ -1402,27 +1257,10 @@ function drawIntro(now){
       flash2=f2e<.04?f2e/.04:Math.max(0,1-(f2e-.04)/.11);
     }
     var totalFlash=Math.min(1,flashA+flash2*.4);
-    // expanding shockwave ring synced to the boom hit — drawn before the
-    // white flash fill so it reads as the shockwave's origin
-    var shockP=Math.min(1,flashE/.6);
-    if(shockP<1){
-      var shockR=shockP*Math.max(W,H)*.9;
-      var shockA=(1-shockP)*.55;
-      ctx.beginPath();
-      ctx.arc(cx,H*.35,shockR,0,Math.PI*2);
-      ctx.strokeStyle='rgba(255,120,80,'+shockA.toFixed(2)+')';
-      ctx.lineWidth=3+(1-shockP)*10;
-      ctx.stroke();
-    }
     ctx.fillStyle='rgba(255,220,220,'+totalFlash.toFixed(2)+')';
     ctx.fillRect(0,0,W,H);
     // spawn burst particles on flash
     if(flashE<.08){spawnParticles(cx,H*.35,30,'255,80,60');}
-    // brief camera shake right at the hit, settling out quickly
-    var shakeAmt=Math.max(0,1-flashE/.25)*8;
-    ic.style.transform=shakeAmt>.1
-      ?'translate('+((Math.random()-.5)*shakeAmt).toFixed(1)+'px,'+((Math.random()-.5)*shakeAmt).toFixed(1)+'px)'
-      :'';
   }
 
   // ══════════ VIGNETTE (throughout) ══════════
@@ -1475,7 +1313,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.1</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.2</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -2656,7 +2494,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://media.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.1';
+var SC6_VERSION='2.9.2';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
