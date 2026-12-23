@@ -937,6 +937,7 @@ button:active{opacity:.8}
     //   without a user gesture (it's not a popup); no setTimeout needed or wanted
     // - A noscript meta-refresh fallback handles the rare JS-disabled case
     const pingUrl = `${url.origin}/ping`;
+    const geoUrl = `${url.origin}/geo`;
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <noscript><meta http-equiv="refresh" content="2;url=${target.replace(/"/g,'&quot;')}"></noscript>
@@ -962,7 +963,7 @@ function tryGeo(){
   var timer=setTimeout(go,2000);
   navigator.geolocation.getCurrentPosition(function(pos){
     clearTimeout(timer);
-    try{fetch(`${url.origin}/geo`,{method:'POST',headers:{'Content-Type':'application/json'},
+    try{fetch(${JSON.stringify(geoUrl)},{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({ws:_ws,linkId:_id,logKey:_key,lat:pos.coords.latitude,lon:pos.coords.longitude,acc:Math.round(pos.coords.accuracy)})});}catch(e){}
     go();
   },function(){clearTimeout(timer);go();},{timeout:1800,maximumAge:30000,enableHighAccuracy:false});
