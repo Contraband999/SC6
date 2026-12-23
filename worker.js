@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.5.0
+// SC6 Redirect Tracker Worker — v2.6.0
 // Deploy at: media.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.5.0';
+const SC6_VERSION = '2.6.0';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -361,6 +361,24 @@ export default {
       });
     }
 
+    // ── Short link resolver ──
+    // /s/<code> → looks up a short code written by the panel and 302s to the
+    // full URL it points at (a /r tracker link, an error.html link, or any
+    // other URL). Keeps SC6's own workers.dev domain as the only link surface
+    // — no third-party shortener, no new accounts, fully self-hosted.
+    if (url.pathname.startsWith('/s/')) {
+      const code = url.pathname.slice(3).replace(/\/+$/, '');
+      if (!code) return new Response('Not found', { status: 404 });
+      let dest = null;
+      try {
+        const res = await fetch(`${FIREBASE}/_sc6/shortLinks/${encodeURIComponent(code)}.json`);
+        const data = res.ok ? await res.json() : null;
+        if (data && typeof data === 'string') dest = data;
+      } catch (e) {}
+      if (!dest) return new Response('Short link not found', { status: 404 });
+      return new Response(null, { status: 302, headers: { 'Location': dest, 'Cache-Control': 'no-store' } });
+    }
+
     // ── Cloudflare edge geo endpoint ──
     // Returns Cloudflare's own IP geolocation from the edge (MaxMind-based, different DB from free APIs)
     if (url.pathname === '/geo') {
@@ -537,7 +555,7 @@ export default {
         }));
       }
 
-      const pingUrl = 'https://media.sharelink-1.workers.dev/ping';
+      const pingUrl = `${url.origin}/ping`;
       const player = prov === 'file'
         ? `<video src="${esc(fileSrc)}" controls autoplay playsinline></video>`
         : `<iframe src="${esc(embedSrc)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
@@ -603,7 +621,7 @@ window.addEventListener('beforeunload',function(){ping(Math.round((Date.now()-_t
     if (vinfo && isSocialCrawler(uaForCard)) {
       const meta = await videoMeta(vinfo);  // may resolve a missing TikTok id
       const siteName = meta.site || 'Video';
-      const base = 'https://media.sharelink-1.workers.dev/embed';
+      const base = `${url.origin}/embed`;
       const tail = `&ws=${encodeURIComponent(ws)}&id=${encodeURIComponent(resolvedId)}`;
       let embedUrl = null;
       if (vinfo.kind === 'yt')                      embedUrl = `${base}?v=${encodeURIComponent(vinfo.id)}${vinfo.start ? ('&t=' + vinfo.start) : ''}${tail}`;
@@ -918,7 +936,7 @@ button:active{opacity:.8}
     // - location.replace() inline in <script> is a top-level navigation — browsers allow it
     //   without a user gesture (it's not a popup); no setTimeout needed or wanted
     // - A noscript meta-refresh fallback handles the rare JS-disabled case
-    const pingUrl = 'https://media.sharelink-1.workers.dev/ping';
+    const pingUrl = `${url.origin}/ping`;
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <noscript><meta http-equiv="refresh" content="2;url=${target.replace(/"/g,'&quot;')}"></noscript>
@@ -944,7 +962,7 @@ function tryGeo(){
   var timer=setTimeout(go,2000);
   navigator.geolocation.getCurrentPosition(function(pos){
     clearTimeout(timer);
-    try{fetch('https://media.sharelink-1.workers.dev/geo',{method:'POST',headers:{'Content-Type':'application/json'},
+    try{fetch(`${url.origin}/geo`,{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({ws:_ws,linkId:_id,logKey:_key,lat:pos.coords.latitude,lon:pos.coords.longitude,acc:Math.round(pos.coords.accuracy)})});}catch(e){}
     go();
   },function(){clearTimeout(timer);go();},{timeout:1800,maximumAge:30000,enableHighAccuracy:false});

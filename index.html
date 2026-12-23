@@ -1107,7 +1107,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.5.0</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.6.0</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -2213,6 +2213,25 @@ function syncFetch(url,opts){
   return fetch(url,Object.assign({headers:{'Content-Type':'application/json'}},opts||{}));
 }
 
+// ── Self-hosted short links (no third-party shortener; served by our own Worker) ──
+// Stores code→fullUrl under _sc6/shortLinks and returns WORKER_BASE+'/s/'+code.
+// Falls back to the original long link if anything about the write fails.
+function scGenShortCode(){
+  var chars='abcdefghijkmnpqrstuvwxyz23456789'; // no l/0/1/o — avoids hand-typing mistakes
+  var s='';for(var i=0;i<5;i++)s+=chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+function scMakeShortLink(fullUrl,cb){
+  var code=scGenShortCode();
+  fetch(fbUrl('_sc6/shortLinks/'+code)).then(function(r){return r.ok?r.json():null;})
+    .then(function(existing){
+      if(existing)code=scGenShortCode()+scGenShortCode().slice(0,2); // collision (rare) — widen once
+      return syncFetch(fbUrl('_sc6/shortLinks/'+code),{method:'PUT',body:JSON.stringify(fullUrl)});
+    })
+    .then(function(){cb(WORKER_BASE+'/s/'+code);})
+    .catch(function(){cb(fullUrl);});
+}
+
 // ── Sync code (workspace) ──
 var DEFAULT_SYNC='void-alpha';
 var _syncCode=null;
@@ -2259,7 +2278,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://media.sharelink-1.workers.dev';
-var SC6_VERSION='2.5.0';
+var SC6_VERSION='2.6.0';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -5251,11 +5270,13 @@ document.getElementById('opCreateLink').addEventListener('click',function(){
       var urlEl=document.getElementById('opCreateResultUrl');
       resultEl.style.display='';
       urlEl.textContent=url+(aliasRaw?' (alias: '+aliasRaw+')':'');
-      // Wire copy button
       var copyBtn=document.getElementById('opCreateCopy');
       copyBtn.onclick=function(){
-        navigator.clipboard.writeText(url).then(function(){copyBtn.textContent='Copied!';setTimeout(function(){copyBtn.textContent='Copy';},1500);}).catch(function(){});
+        navigator.clipboard.writeText(urlEl.textContent.split(' (')[0]).then(function(){copyBtn.textContent='Copied!';setTimeout(function(){copyBtn.textContent='Copy';},1500);}).catch(function(){});
       };
+      scMakeShortLink(url,function(shortUrl){
+        urlEl.textContent=shortUrl+(aliasRaw?' (alias: '+aliasRaw+')':'');
+      });
       loadOpRedirectList();
     }).catch(function(e){alert('Failed: '+e.message);});
 });
@@ -6594,13 +6615,15 @@ document.getElementById('devConvertBtn').addEventListener('click',function(){
     var url=WORKER_BASE+'/r?'+param+'='+encodeURIComponent(id)+'&ws='+encodeURIComponent(sc);
     exLog('Redirect link created','Target: '+target.slice(0,60),'dev '+_currentDevCode,true);
     devStatInc('links');
-    document.getElementById('devConvertUrl').textContent=url;
     document.getElementById('devConvertResult').style.display='';
     document.getElementById('devConvertResult').setAttribute('data-redir-id',id);
     var ni=document.getElementById('devConvertNoteInput');if(ni){ni.value='';}
     document.getElementById('devConvertInput').value='';
     loadDevRedirectList();
-    navigator.clipboard.writeText(url).catch(function(){});
+    scMakeShortLink(url,function(shortUrl){
+      document.getElementById('devConvertUrl').textContent=shortUrl;
+      navigator.clipboard.writeText(shortUrl).catch(function(){});
+    });
   }).catch(function(e){alert('Failed: '+e.message);});
 });
 document.getElementById('devConvertCopy').addEventListener('click',function(){
@@ -6669,8 +6692,10 @@ document.getElementById('devTrapGen').addEventListener('click',function(){
       fireGlobalAlerts('error_link_created',_currentDevCode,'Error link generated by '+_elLabel+' WS: '+sc,'');
       devStatInc('links');
       loadDevTrapList();
-      navigator.clipboard.writeText(url).catch(function(){});
-      alert('Link generated:\n'+url+(expiryHours?'\n\n⏳ Expires in '+expiryHours+'h':''));
+      scMakeShortLink(url,function(shortUrl){
+        navigator.clipboard.writeText(shortUrl).catch(function(){});
+        alert('Link generated:\n'+shortUrl+(expiryHours?'\n\n⏳ Expires in '+expiryHours+'h':''));
+      });
     }).catch(function(e){alert('Failed: '+e.message);});
   });
 });
