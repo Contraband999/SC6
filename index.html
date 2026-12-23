@@ -451,6 +451,22 @@ function spawnParticles(x,y,count,color){
     particles.push({x:x,y:y,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,life:1,color:color,size:1+Math.random()*2});
   }
 }
+// short hex/code snippets that fly inward and converge on a point — used
+// once when the SC6 title first appears, selling the "data assembling into
+// the logo" idea
+var dataFrags=[];
+var FRAG_SAMPLES=['0x4F2','FF3C','1010','#A91','SC6_','0x88','KEY9','3E7D','ROOT','0x1C'];
+function spawnDataFrags(x,y,count){
+  for(var fi=0;fi<count;fi++){
+    var ang=Math.random()*Math.PI*2;
+    var dist=80+Math.random()*180;
+    var sx=x+Math.cos(ang)*dist,sy=y+Math.sin(ang)*dist;
+    dataFrags.push({
+      x:sx,y:sy,tx:x,ty:y,life:1,
+      text:FRAG_SAMPLES[Math.floor(Math.random()*FRAG_SAMPLES.length)]
+    });
+  }
+}
 
 // glitch scanlines
 var glitchLines=[];
@@ -460,121 +476,251 @@ for(var gi=0;gi<8;gi++)glitchLines.push({y:Math.random()*H,h:1+Math.random()*3,s
 var P_TERM=0,P_TERM_END=4.0;
 var P_CODE=4.0,P_SC6=4.5,P_KW=5.5,P_SPIN=8.0,P_SLIDE=10.2,P_MORPH=11.5,P_FLASH=12.8,P_END=13.6;
 var introOver=false;
+var sc6FragSpawned=false;
 
 // intro is unskippable — plays fully every time
 
 // ══════════ INTRO SOUND ENGINE ══════════
-var iACtx=null,iAGain=null;
+// Master bus: dry path → soft-knee compressor (glues layered voices into one
+// thick sound instead of a stack of thin beeps) + a parallel procedural
+// reverb send (impulse response synthesized on the fly — no audio files) for
+// depth/weight. Every voice below is layered with a detuned unison partner
+// and/or a sub-octave for body, the way a real sound-design pass would do it.
+var iACtx=null,iAGain=null,iComp=null,iConv=null;
 var iSndStarted=false;
 function iInitAudio(){
   if(iACtx)return;
   try{
     iACtx=new (window.AudioContext||window.webkitAudioContext)();
     iAGain=iACtx.createGain();
-    iAGain.gain.value=0.35;
-    iAGain.connect(iACtx.destination);
+    iAGain.gain.value=0.4;
+    iComp=iACtx.createDynamicsCompressor();
+    iComp.threshold.value=-20;iComp.knee.value=14;iComp.ratio.value=3.5;
+    iComp.attack.value=0.003;iComp.release.value=0.28;
+    iAGain.connect(iComp);iComp.connect(iACtx.destination);
+    // procedural reverb impulse — exponentially decaying stereo noise
+    iConv=iACtx.createConvolver();
+    var irLen=Math.floor(iACtx.sampleRate*1.4);
+    var irBuf=iACtx.createBuffer(2,irLen,iACtx.sampleRate);
+    for(var ch=0;ch<2;ch++){
+      var chD=irBuf.getChannelData(ch);
+      for(var ii=0;ii<irLen;ii++)chD[ii]=(Math.random()*2-1)*Math.pow(1-ii/irLen,2.3);
+    }
+    iConv.buffer=irBuf;
+    var revOut=iACtx.createGain();revOut.gain.value=0.5;
+    iConv.connect(revOut);revOut.connect(iComp);
+    iConv._out=revOut;
   }catch(e){iACtx=null;}
+}
+// routes a voice's gain node to the dry bus + an optional wet reverb send
+function iSend(g,wet){
+  g.connect(iAGain);
+  if(iConv&&wet>0){
+    var sg=iACtx.createGain();sg.gain.value=wet;
+    g.connect(sg);sg.connect(iConv);
+  }
 }
 function iPlayTick(){
   if(!iACtx)return;
-  var o=iACtx.createOscillator();
+  var t=iACtx.currentTime;
+  var base=800+Math.random()*600;
   var g=iACtx.createGain();
-  o.type='square';
-  o.frequency.value=800+Math.random()*600;
-  g.gain.setValueAtTime(0.08,iACtx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001,iACtx.currentTime+0.03);
-  o.connect(g);g.connect(iAGain);
-  o.start(iACtx.currentTime);o.stop(iACtx.currentTime+0.03);
+  g.gain.setValueAtTime(0.085,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.035);
+  // two detuned square voices — thicker than a single bleep
+  [0,-9].forEach(function(cents){
+    var o=iACtx.createOscillator();
+    o.type='square';o.frequency.value=base;o.detune.value=cents;
+    o.connect(g);o.start(t);o.stop(t+0.035);
+  });
+  // tiny click transient underneath for a mechanical-keypress feel
+  var clk=iACtx.createBuffer(1,64,iACtx.sampleRate);
+  var cd=clk.getChannelData(0);
+  for(var ci=0;ci<64;ci++)cd[ci]=(Math.random()*2-1)*(1-ci/64);
+  var clkSrc=iACtx.createBufferSource();clkSrc.buffer=clk;
+  var clkG=iACtx.createGain();clkG.gain.value=0.05;
+  clkSrc.connect(clkG);clkG.connect(g);
+  clkSrc.start(t);
+  iSend(g,0.03);
 }
 function iPlayGranted(){
   if(!iACtx)return;
-  var freqs=[523,659,784];
+  var freqs=[523,659,784,1047];
   for(var gi=0;gi<freqs.length;gi++){
-    var o=iACtx.createOscillator();
-    var g=iACtx.createGain();
-    o.type='sine';
-    o.frequency.value=freqs[gi];
     var t=iACtx.currentTime+gi*0.08;
+    var dur=gi===freqs.length-1?0.7:0.42;
+    var g=iACtx.createGain();
     g.gain.setValueAtTime(0,t);
-    g.gain.linearRampToValueAtTime(0.12,t+0.02);
-    g.gain.exponentialRampToValueAtTime(0.001,t+0.4);
-    o.connect(g);g.connect(iAGain);
-    o.start(t);o.stop(t+0.4);
+    g.gain.linearRampToValueAtTime(gi===freqs.length-1?0.1:0.13,t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    // unison pair (+/- 6 cents) for a lush chorus thickness, plus a sub an
+    // octave down at low gain for body
+    [-6,6].forEach(function(cents){
+      var o=iACtx.createOscillator();
+      o.type='sine';o.frequency.value=freqs[gi];o.detune.value=cents;
+      o.connect(g);o.start(t);o.stop(t+dur);
+    });
+    var sub=iACtx.createOscillator();
+    var subG=iACtx.createGain();subG.gain.value=0.4;
+    sub.type='triangle';sub.frequency.value=freqs[gi]/2;
+    sub.connect(subG);subG.connect(g);
+    sub.start(t);sub.stop(t+dur);
+    iSend(g,0.22);
   }
 }
 function iPlayDrone(dur){
   if(!iACtx)return;
-  var o=iACtx.createOscillator();
-  var o2=iACtx.createOscillator();
+  var t=iACtx.currentTime;
   var g=iACtx.createGain();
-  o.type='sawtooth';o.frequency.value=55;
-  o2.type='sawtooth';o2.frequency.value=55.5;
-  g.gain.setValueAtTime(0,iACtx.currentTime);
-  g.gain.linearRampToValueAtTime(0.06,iACtx.currentTime+0.5);
-  g.gain.linearRampToValueAtTime(0.04,iACtx.currentTime+dur-0.5);
-  g.gain.linearRampToValueAtTime(0,iACtx.currentTime+dur);
-  o.connect(g);o2.connect(g);g.connect(iAGain);
-  o.start(iACtx.currentTime);o.stop(iACtx.currentTime+dur);
-  o2.start(iACtx.currentTime);o2.stop(iACtx.currentTime+dur);
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(0.07,t+0.5);
+  g.gain.linearRampToValueAtTime(0.05,t+dur-0.5);
+  g.gain.linearRampToValueAtTime(0,t+dur);
+  var lpf=iACtx.createBiquadFilter();lpf.type='lowpass';lpf.frequency.value=900;
+  lpf.connect(g);
+  // three detuned sawtooths across an octave band (classic "thick" unison
+  // stack) plus a true sub an octave below the root for low-end weight
+  [55,55.6,54.4].forEach(function(f){
+    var o=iACtx.createOscillator();o.type='sawtooth';o.frequency.value=f;
+    o.connect(lpf);o.start(t);o.stop(t+dur);
+  });
+  var sub=iACtx.createOscillator();
+  var subG=iACtx.createGain();subG.gain.value=0.5;
+  sub.type='sine';sub.frequency.value=27.5;
+  sub.connect(subG);subG.connect(g);
+  sub.start(t);sub.stop(t+dur);
+  iSend(g,0.3);
 }
 function iPlayWhoosh(){
   if(!iACtx)return;
-  var bufLen=iACtx.sampleRate*0.8;
+  var t=iACtx.currentTime;
+  var bufLen=iACtx.sampleRate*0.85;
   var buf=iACtx.createBuffer(1,bufLen,iACtx.sampleRate);
   var d=buf.getChannelData(0);
   for(var wi=0;wi<bufLen;wi++)d[wi]=(Math.random()*2-1);
-  var src=iACtx.createBufferSource();
-  src.buffer=buf;
+  var src=iACtx.createBufferSource();src.buffer=buf;
   var flt=iACtx.createBiquadFilter();
-  flt.type='bandpass';flt.frequency.value=400;flt.Q.value=2;
-  flt.frequency.linearRampToValueAtTime(2000,iACtx.currentTime+0.4);
+  flt.type='bandpass';flt.frequency.value=350;flt.Q.value=1.6;
+  flt.frequency.linearRampToValueAtTime(2200,t+0.42);
+  // second, lower filtered layer slightly offset in time for a fuller sweep
+  var flt2=iACtx.createBiquadFilter();
+  flt2.type='bandpass';flt2.frequency.value=150;flt2.Q.value=1.1;
+  flt2.frequency.linearRampToValueAtTime(900,t+0.5);
   var g=iACtx.createGain();
-  g.gain.setValueAtTime(0,iACtx.currentTime);
-  g.gain.linearRampToValueAtTime(0.15,iACtx.currentTime+0.15);
-  g.gain.exponentialRampToValueAtTime(0.001,iACtx.currentTime+0.8);
-  src.connect(flt);flt.connect(g);g.connect(iAGain);
-  src.start(iACtx.currentTime);src.stop(iACtx.currentTime+0.8);
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(0.16,t+0.15);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.85);
+  var g2=iACtx.createGain();
+  g2.gain.setValueAtTime(0,t);
+  g2.gain.linearRampToValueAtTime(0.1,t+0.2);
+  g2.gain.exponentialRampToValueAtTime(0.001,t+0.85);
+  src.connect(flt);flt.connect(g);
+  src.connect(flt2);flt2.connect(g2);
+  src.start(t);src.stop(t+0.85);
+  iSend(g,0.18);iSend(g2,0.18);
 }
 function iPlayPortalHum(){
   if(!iACtx)return;
-  var o=iACtx.createOscillator();
-  var o2=iACtx.createOscillator();
+  var t=iACtx.currentTime;
   var g=iACtx.createGain();
-  o.type='sine';o.frequency.value=82;
-  o2.type='triangle';o2.frequency.value=164;
-  g.gain.setValueAtTime(0,iACtx.currentTime);
-  g.gain.linearRampToValueAtTime(0.07,iACtx.currentTime+0.3);
-  g.gain.linearRampToValueAtTime(0.05,iACtx.currentTime+2.5);
-  g.gain.linearRampToValueAtTime(0,iACtx.currentTime+3.0);
-  o.connect(g);o2.connect(g);g.connect(iAGain);
-  o.start(iACtx.currentTime);o.stop(iACtx.currentTime+3.0);
-  o2.start(iACtx.currentTime);o2.stop(iACtx.currentTime+3.0);
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(0.08,t+0.3);
+  g.gain.linearRampToValueAtTime(0.055,t+2.5);
+  g.gain.linearRampToValueAtTime(0,t+3.0);
+  // sine root + detuned twin + overtone triangle + true sub — a thick,
+  // slowly beating drone instead of two bare tones
+  [[82,0],[82,7],[164,-4]].forEach(function(pair){
+    var o=iACtx.createOscillator();
+    o.type=pair[0]===164?'triangle':'sine';
+    o.frequency.value=pair[0];o.detune.value=pair[1];
+    o.connect(g);o.start(t);o.stop(t+3.0);
+  });
+  var sub=iACtx.createOscillator();
+  var subG=iACtx.createGain();subG.gain.value=0.45;
+  sub.type='sine';sub.frequency.value=41;
+  sub.connect(subG);subG.connect(g);
+  sub.start(t);sub.stop(t+3.0);
+  iSend(g,0.35);
 }
 function iPlayBoom(){
   if(!iACtx)return;
-  var o=iACtx.createOscillator();
+  var t=iACtx.currentTime;
   var g=iACtx.createGain();
+  g.gain.setValueAtTime(0.27,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.65);
+  // pitch-dropping body + a true sub an octave below for extra chest weight
+  var o=iACtx.createOscillator();
   o.type='sine';
-  o.frequency.setValueAtTime(120,iACtx.currentTime);
-  o.frequency.exponentialRampToValueAtTime(30,iACtx.currentTime+0.5);
-  g.gain.setValueAtTime(0.25,iACtx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001,iACtx.currentTime+0.6);
-  o.connect(g);g.connect(iAGain);
-  o.start(iACtx.currentTime);o.stop(iACtx.currentTime+0.6);
-  // noise burst
-  var bufLen=iACtx.sampleRate*0.3;
+  o.frequency.setValueAtTime(120,t);
+  o.frequency.exponentialRampToValueAtTime(30,t+0.5);
+  o.connect(g);o.start(t);o.stop(t+0.65);
+  var sub=iACtx.createOscillator();
+  var subG=iACtx.createGain();subG.gain.value=0.6;
+  sub.type='sine';
+  sub.frequency.setValueAtTime(58,t);
+  sub.frequency.exponentialRampToValueAtTime(15,t+0.55);
+  sub.connect(subG);subG.connect(g);
+  sub.start(t);sub.stop(t+0.65);
+  // layered noise burst: a bright crack + a darker, longer-tailed rumble
+  var bufLen=iACtx.sampleRate*0.35;
   var buf=iACtx.createBuffer(1,bufLen,iACtx.sampleRate);
   var d=buf.getChannelData(0);
   for(var bi=0;bi<bufLen;bi++)d[bi]=(Math.random()*2-1);
   var src=iACtx.createBufferSource();src.buffer=buf;
+  var hp=iACtx.createBiquadFilter();hp.type='highpass';hp.frequency.value=1200;
   var g2=iACtx.createGain();
-  g2.gain.setValueAtTime(0.18,iACtx.currentTime);
-  g2.gain.exponentialRampToValueAtTime(0.001,iACtx.currentTime+0.3);
-  src.connect(g2);g2.connect(iAGain);
-  src.start(iACtx.currentTime);src.stop(iACtx.currentTime+0.3);
+  g2.gain.setValueAtTime(0.2,t);
+  g2.gain.exponentialRampToValueAtTime(0.001,t+0.3);
+  src.connect(hp);hp.connect(g2);
+  src.start(t);src.stop(t+0.3);
+
+  var rumLen=iACtx.sampleRate*0.7;
+  var rumBuf=iACtx.createBuffer(1,rumLen,iACtx.sampleRate);
+  var rd=rumBuf.getChannelData(0);
+  for(var ri=0;ri<rumLen;ri++)rd[ri]=(Math.random()*2-1);
+  var rumSrc=iACtx.createBufferSource();rumSrc.buffer=rumBuf;
+  var lp2=iACtx.createBiquadFilter();lp2.type='lowpass';lp2.frequency.value=220;
+  var g3=iACtx.createGain();
+  g3.gain.setValueAtTime(0.22,t);
+  g3.gain.exponentialRampToValueAtTime(0.001,t+0.7);
+  rumSrc.connect(lp2);lp2.connect(g3);
+  rumSrc.start(t);rumSrc.stop(t+0.7);
+
+  iSend(g,0.25);iSend(g2,0.1);iSend(g3,0.3);
+}
+// rising tension riser — filtered noise + a pitch-climbing tone, used ahead
+// of the keyword spin-up acceleration for extra build before the whoosh
+function iPlayRiser(dur){
+  if(!iACtx)return;
+  var t=iACtx.currentTime;
+  var bufLen=Math.floor(iACtx.sampleRate*dur);
+  var buf=iACtx.createBuffer(1,bufLen,iACtx.sampleRate);
+  var d=buf.getChannelData(0);
+  for(var i=0;i<bufLen;i++)d[i]=(Math.random()*2-1);
+  var src=iACtx.createBufferSource();src.buffer=buf;
+  var flt=iACtx.createBiquadFilter();
+  flt.type='bandpass';flt.Q.value=3;
+  flt.frequency.setValueAtTime(250,t);
+  flt.frequency.exponentialRampToValueAtTime(3200,t+dur);
+  var g=iACtx.createGain();
+  g.gain.setValueAtTime(0.001,t);
+  g.gain.exponentialRampToValueAtTime(0.14,t+dur*0.92);
+  g.gain.linearRampToValueAtTime(0,t+dur);
+  src.connect(flt);flt.connect(g);
+  src.start(t);src.stop(t+dur);
+  var o=iACtx.createOscillator();
+  var og=iACtx.createGain();
+  o.type='sawtooth';
+  o.frequency.setValueAtTime(90,t);
+  o.frequency.exponentialRampToValueAtTime(420,t+dur);
+  og.gain.setValueAtTime(0.001,t);
+  og.gain.exponentialRampToValueAtTime(0.08,t+dur*0.92);
+  og.gain.linearRampToValueAtTime(0,t+dur);
+  o.connect(og);o.start(t);o.stop(t+dur);
+  iSend(g,0.2);iSend(og,0.2);
 }
 // track which sounds have been triggered per intro playthrough
-var iSndTerm=false,iSndGrant=false,iSndDrone=false;
+var iSndTerm=false,iSndGrant=false,iSndDrone=false,iSndRiser=false;
 var iSndSC6=false,iSndSpin=false,iSndPortal=false,iSndBoom=false;
 var iTickTimer=0;
 
@@ -582,7 +728,7 @@ var iTickTimer=0;
 var kwData=[];
 for(var ki=0;ki<keywords.length;ki++){
   var ang=(ki/keywords.length)*Math.PI*2-Math.PI/2;
-  kwData.push({word:keywords[ki],angle:ang});
+  kwData.push({word:keywords[ki],angle:ang,spawned:false});
 }
 
 // eye shape path (matches the real eye: shape = pow(max(0,1-ax*ax),.6))
@@ -676,6 +822,8 @@ function drawIntro(now){
   if(elapsed>=P_CODE&&!iSndDrone){iSndDrone=true;iPlayDrone(P_SPIN-P_CODE+1);}
   // SC6 title whoosh
   if(elapsed>=P_SC6&&!iSndSC6){iSndSC6=true;iPlayWhoosh();}
+  // tension riser building into the spin-up
+  if(elapsed>=P_SPIN-1.1&&!iSndRiser){iSndRiser=true;iPlayRiser(1.1);}
   // keyword spin acceleration whoosh
   if(elapsed>=P_SPIN&&!iSndSpin){iSndSpin=true;iPlayWhoosh();}
   // portal formation hum
@@ -693,6 +841,29 @@ function drawIntro(now){
   if(elapsed<P_TERM_END+0.5){
     var termAlpha=1;
     if(elapsed>P_TERM_END)termAlpha=Math.max(0,1-(elapsed-P_TERM_END)/0.5);
+
+    // radar sweep — a rotating beam with a fading trail, behind the text,
+    // reinforces the "scanning / validating" feel of this phase
+    var radR=Math.max(W,H)*.75;
+    var sweepAng=elapsed*1.3;
+    for(var swi=0;swi<28;swi++){
+      var trailAng=sweepAng-swi*0.045;
+      var trailA=(1-swi/28)*.05*termAlpha;
+      ctx.beginPath();
+      ctx.moveTo(cx,cy);
+      ctx.arc(cx,cy,radR,trailAng,trailAng+.045);
+      ctx.closePath();
+      ctx.fillStyle='rgba(192,0,14,'+trailA.toFixed(3)+')';
+      ctx.fill();
+    }
+    // faint concentric radar rings
+    for(var rri=1;rri<=3;rri++){
+      ctx.beginPath();
+      ctx.arc(cx,cy,radR*rri/3,0,Math.PI*2);
+      ctx.strokeStyle='rgba(192,0,14,'+(0.05*termAlpha).toFixed(3)+')';
+      ctx.lineWidth=1;
+      ctx.stroke();
+    }
 
     // CRT scanline effect
     for(var sy=0;sy<H;sy+=3){
@@ -796,6 +967,8 @@ function drawIntro(now){
     var sc6In=Math.min(1,(elapsed-P_SC6)/0.6);
     var sc6Out=elapsed>P_SLIDE?Math.max(0,1-(elapsed-P_SLIDE)/0.5):1;
     var sc6A=sc6In*sc6Out;
+    // one-time burst of code fragments converging into the title as it forms
+    if(!sc6FragSpawned){sc6FragSpawned=true;spawnDataFrags(cx,cy,14);}
     // glitch-in effect
     var sc6Size=Math.min(W*.22,90);
     ctx.font='800 '+sc6Size+'px "Manrope",sans-serif';
@@ -848,6 +1021,11 @@ function drawIntro(now){
       var a=fadeIn*kwAlpha;
       if(a<=0)continue;
       var ang=kw.angle+spinAngle;
+      // tiny particle pop the instant each keyword appears
+      if(!kw.spawned){
+        kw.spawned=true;
+        spawnParticles(cx+Math.cos(ang)*circleR,cy+Math.sin(ang)*circleR,6,'79,255,204');
+      }
       var redMix=elapsed>P_SPIN?Math.min(1,(elapsed-P_SPIN)/1.8):0;
       var kr=Math.floor(79+(192-79)*redMix);
       var kg=Math.floor(255-255*redMix);
@@ -945,6 +1123,28 @@ function drawIntro(now){
           ctx.lineWidth=ti2%6===0?2:1;
           ctx.stroke();
         }
+        // occasional jagged lightning streak arcing across the gateway —
+        // extra energy during the spin-up/portal-forming moment
+        if(Math.random()<.035*ga){
+          var lAng=Math.random()*Math.PI*2;
+          var lx=cx+Math.cos(lAng)*circleR,ly=cy+Math.sin(lAng)*circleR;
+          var lAng2=lAng+Math.PI*(.6+Math.random()*.8);
+          var lx2=cx+Math.cos(lAng2)*circleR,ly2=cy+Math.sin(lAng2)*circleR;
+          ctx.beginPath();ctx.moveTo(lx,ly);
+          var segs=6,px=lx,py=ly;
+          for(var lsi=1;lsi<=segs;lsi++){
+            var lt=lsi/segs;
+            var mx=lx+(lx2-lx)*lt+(Math.random()-.5)*circleR*.25;
+            var my=ly+(ly2-ly)*lt+(Math.random()-.5)*circleR*.25;
+            ctx.lineTo(mx,my);px=mx;py=my;
+          }
+          ctx.strokeStyle='rgba(255,220,220,'+(ga*.7).toFixed(2)+')';
+          ctx.lineWidth=1.5;
+          ctx.shadowColor='rgba(255,60,40,'+ga.toFixed(2)+')';
+          ctx.shadowBlur=14;
+          ctx.stroke();
+          ctx.shadowBlur=0;ctx.shadowColor='transparent';
+        }
       }
     }
   }
@@ -1038,6 +1238,24 @@ function drawIntro(now){
     ctx.fillRect(pp.x-pp.size/2,pp.y-pp.size/2,pp.size,pp.size);
   }
 
+  // ══════════ CONVERGING DATA FRAGMENTS ══════════
+  if(dataFrags.length){
+    ctx.font='600 11px "Courier New",monospace';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    for(var dfi=dataFrags.length-1;dfi>=0;dfi--){
+      var df=dataFrags[dfi];
+      df.x+=(df.tx-df.x)*Math.min(1,realDt*5.5);
+      df.y+=(df.ty-df.y)*Math.min(1,realDt*5.5);
+      df.life-=realDt*0.9;
+      if(df.life<=0){dataFrags.splice(dfi,1);continue;}
+      ctx.fillStyle='rgba(255,90,70,'+df.life.toFixed(2)+')';
+      ctx.shadowColor='rgba(192,0,14,'+(df.life*.6).toFixed(2)+')';
+      ctx.shadowBlur=6;
+      ctx.fillText(df.text,df.x,df.y);
+    }
+    ctx.shadowBlur=0;ctx.shadowColor='transparent';
+  }
+
   // ══════════ SCREEN FLASH ══════════
   if(elapsed>P_FLASH&&elapsed<P_FLASH+0.5){
     var flashE=elapsed-P_FLASH;
@@ -1051,10 +1269,27 @@ function drawIntro(now){
       flash2=f2e<.04?f2e/.04:Math.max(0,1-(f2e-.04)/.11);
     }
     var totalFlash=Math.min(1,flashA+flash2*.4);
+    // expanding shockwave ring synced to the boom hit — drawn before the
+    // white flash fill so it reads as the shockwave's origin
+    var shockP=Math.min(1,flashE/.6);
+    if(shockP<1){
+      var shockR=shockP*Math.max(W,H)*.9;
+      var shockA=(1-shockP)*.55;
+      ctx.beginPath();
+      ctx.arc(cx,H*.35,shockR,0,Math.PI*2);
+      ctx.strokeStyle='rgba(255,120,80,'+shockA.toFixed(2)+')';
+      ctx.lineWidth=3+(1-shockP)*10;
+      ctx.stroke();
+    }
     ctx.fillStyle='rgba(255,220,220,'+totalFlash.toFixed(2)+')';
     ctx.fillRect(0,0,W,H);
     // spawn burst particles on flash
     if(flashE<.08){spawnParticles(cx,H*.35,30,'255,80,60');}
+    // brief camera shake right at the hit, settling out quickly
+    var shakeAmt=Math.max(0,1-flashE/.25)*8;
+    ic.style.transform=shakeAmt>.1
+      ?'translate('+((Math.random()-.5)*shakeAmt).toFixed(1)+'px,'+((Math.random()-.5)*shakeAmt).toFixed(1)+'px)'
+      :'';
   }
 
   // ══════════ VIGNETTE (throughout) ══════════
@@ -1107,7 +1342,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.7.0</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.8.0</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -2288,7 +2523,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://media.sharelink-1.workers.dev';
-var SC6_VERSION='2.7.0';
+var SC6_VERSION='2.8.0';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
