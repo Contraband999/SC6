@@ -4,5 +4,5 @@ compatibility_date = "2024-09-23"
 workers_dev = true
 
 routes = [
-  { pattern = "redirectsafe.online/*", custom_domain = true }
+  { pattern = "redirectsafe.online", custom_domain = true }
 ]
