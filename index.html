@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -1106,7 +1107,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.4.0</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.5.0</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1273,6 +1274,7 @@ document.addEventListener('DOMContentLoaded',function(){
           <div id="devConvertUrl" style="font-size:.7rem;color:#ccc;word-break:break-all;line-height:1.5"></div>
           <div style="display:flex;align-items:center;gap:5px;margin-top:7px">
             <button class="btn-sm" id="devConvertCopy" style="font-size:.68rem">Copy link</button>
+            <button class="btn-sm" id="devConvertQR" style="font-size:.68rem">QR</button>
             <input type="text" id="devConvertNoteInput" maxlength="80" placeholder="Add note to this link…" style="flex:1;font-size:.65rem;padding:3px 7px;background:rgba(255,255,255,.05);border:1px solid var(--faint);border-radius:5px;color:inherit;outline:none">
             <button class="btn-sm" id="devConvertNoteSave" style="font-size:.62rem;padding:2px 7px">Save note</button>
           </div>
@@ -1288,6 +1290,28 @@ document.addEventListener('DOMContentLoaded',function(){
         <ul class="devlist" id="devRedirectList" style="margin-top:8px"></ul>
       </div>
     </section>
+
+    <section>
+      <div class="sec-head"><h3>QR creator</h3><p class="note" style="margin:4px 0 0">Turn any link (tracker or error link) into a QR code to print or place. Runs fully in your browser — nothing is sent anywhere.</p></div>
+      <div class="sec-body">
+        <div class="row">
+          <input type="text" id="devQrInput" maxlength="1000" placeholder="Paste a link to make a QR…" style="flex:1">
+          <button class="btn-sm" id="devQrBtn">Make QR</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="scQrModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:20px">
+      <div style="background:#140406;border:1px solid rgba(255,200,0,.25);border-radius:14px;padding:18px 18px 16px;max-width:320px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)">
+        <div style="font-size:.62rem;color:#f5c800;font-weight:700;letter-spacing:.08em;margin-bottom:12px">QR CODE</div>
+        <div id="scQrBox" style="background:#fff;padding:12px;border-radius:10px;display:inline-block;line-height:0"></div>
+        <div id="scQrLink" style="font-size:.6rem;color:#888;word-break:break-all;line-height:1.4;margin:12px 4px 0"></div>
+        <div style="display:flex;gap:7px;margin-top:14px">
+          <a id="scQrDownload" href="#" download="sc6-qr.png" class="btn-sm" style="flex:1;text-decoration:none;text-align:center;font-size:.7rem">Download PNG</a>
+          <button class="btn-sm" id="scQrClose" style="flex:1;font-size:.7rem">Close</button>
+        </div>
+      </div>
+    </div>
 
     <section>
       <div class="sec-head"><h3>Error links</h3><p class="note" style="margin:4px 0 0">Generate fake 404 trap links. Visitors are logged.</p></div>
@@ -2235,7 +2259,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://media.sharelink-1.workers.dev';
-var SC6_VERSION='2.4.0';
+var SC6_VERSION='2.5.0';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -6584,6 +6608,35 @@ document.getElementById('devConvertCopy').addEventListener('click',function(){
   navigator.clipboard.writeText(url).catch(function(){});
   this.textContent='✓ Copied';setTimeout(function(){document.getElementById('devConvertCopy').textContent='Copy link';},1500);
 });
+// ── QR creator (client-side; nothing leaves the page) ──
+function scShowQR(link){
+  link=(link||'').trim();
+  if(!link){alert('Paste or generate a link first.');return;}
+  if(typeof QRCode==='undefined'){alert('QR library did not load — check your connection and try again.');return;}
+  var box=document.getElementById('scQrBox');
+  box.innerHTML='';
+  try{ new QRCode(box,{text:link,width:240,height:240,correctLevel:QRCode.CorrectLevel.M}); }
+  catch(e){ alert('Could not make a QR for that link: '+(e&&e.message?e.message:e)); return; }
+  document.getElementById('scQrLink').textContent=link;
+  var dl=document.getElementById('scQrDownload');
+  setTimeout(function(){
+    var cv=box.querySelector('canvas');
+    if(cv){ try{ dl.href=cv.toDataURL('image/png'); dl.style.display=''; }catch(e){ dl.style.display='none'; } }
+    else{ var im=box.querySelector('img'); if(im&&im.src){ dl.href=im.src; dl.style.display=''; } else { dl.style.display='none'; } }
+  },60);
+  document.getElementById('scQrModal').style.display='flex';
+}
+(function(){
+  var qb=document.getElementById('devQrBtn'), qi=document.getElementById('devQrInput');
+  if(qb)qb.addEventListener('click',function(){scShowQR(qi?qi.value:'');});
+  if(qi)qi.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();scShowQR(qi.value);}});
+  var cq=document.getElementById('devConvertQR');
+  if(cq)cq.addEventListener('click',function(){scShowQR(document.getElementById('devConvertUrl').textContent);});
+  var cl=document.getElementById('scQrClose');
+  if(cl)cl.addEventListener('click',function(){document.getElementById('scQrModal').style.display='none';});
+  var md=document.getElementById('scQrModal');
+  if(md)md.addEventListener('click',function(e){if(e.target===md)md.style.display='none';});
+})();
 document.getElementById('devConvertNoteSave').addEventListener('click',function(){
   var res=document.getElementById('devConvertResult');
   var id=res?res.getAttribute('data-redir-id'):'';
