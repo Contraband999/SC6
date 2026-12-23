@@ -529,8 +529,11 @@ function iInitAudio(){
     iSat.curve=iMakeDistCurve(11);
     iSat.oversample='4x';
     iComp=iACtx.createDynamicsCompressor();
-    iComp.threshold.value=-16;iComp.knee.value=10;iComp.ratio.value=4.5;
-    iComp.attack.value=0.002;iComp.release.value=0.22;
+    // lighter touch than before — the previous settings ducked quiet
+    // continuous sounds (the background drone) every time a louder hit
+    // (tick/boom/chime) came through, making the background read as gone
+    iComp.threshold.value=-9;iComp.knee.value=8;iComp.ratio.value=2.5;
+    iComp.attack.value=0.004;iComp.release.value=0.35;
     iAGain.connect(iSat);iSat.connect(iComp);iComp.connect(iACtx.destination);
     // procedural reverb impulse — exponentially decaying stereo noise
     iConv=iACtx.createConvolver();
@@ -629,10 +632,12 @@ function iPlayDrone(dur){
   var t=iACtx.currentTime;
   var g=iACtx.createGain();
   g.gain.setValueAtTime(0,t);
-  g.gain.linearRampToValueAtTime(0.07,t+0.5);
-  g.gain.linearRampToValueAtTime(0.05,t+dur-0.5);
+  // raised well above the old 0.07/0.05 peak — at those levels the drone was
+  // getting buried/ducked under the louder hits and read as "no background"
+  g.gain.linearRampToValueAtTime(0.19,t+0.5);
+  g.gain.linearRampToValueAtTime(0.15,t+dur-0.5);
   g.gain.linearRampToValueAtTime(0,t+dur);
-  var lpf=iACtx.createBiquadFilter();lpf.type='lowpass';lpf.frequency.value=900;
+  var lpf=iACtx.createBiquadFilter();lpf.type='lowpass';lpf.frequency.value=1500;
   lpf.connect(g);
   // three detuned sawtooths across an octave band (classic "thick" unison
   // stack) plus a true sub an octave below the root for low-end weight
@@ -641,11 +646,11 @@ function iPlayDrone(dur){
     o.connect(lpf);o.start(t);o.stop(t+dur);
   });
   var sub=iACtx.createOscillator();
-  var subG=iACtx.createGain();subG.gain.value=0.5;
+  var subG=iACtx.createGain();subG.gain.value=0.8;
   sub.type='sine';sub.frequency.value=27.5;
   sub.connect(subG);subG.connect(g);
   sub.start(t);sub.stop(t+dur);
-  iSend(g,0.3);
+  iSend(g,0.35);
 }
 function iPlayWhoosh(){
   if(!iACtx)return;
@@ -937,51 +942,56 @@ function drawIntro(now){
   if(elapsed<P_TERM_END+0.5){
     var termAlpha=1;
     if(elapsed>P_TERM_END)termAlpha=Math.max(0,1-(elapsed-P_TERM_END)/0.5);
+    // the radar finishes fading out BEFORE code-rain starts (P_CODE===P_TERM_END)
+    // so the two don't visually overlap/collide
+    var radarAlpha=Math.max(0,1-Math.max(0,elapsed-(P_TERM_END-0.4))/0.4);
 
-    // radar sweep — a rotating beam with a bright leading edge and a long
-    // fading trail, clearly visible behind the text (not just a texture)
-    var radR=Math.max(W,H)*.75;
-    var sweepAng=elapsed*1.3;
-    for(var swi=0;swi<40;swi++){
-      var trailAng=sweepAng-swi*0.045;
-      var trailA=(1-swi/40)*.16*termAlpha;
+    if(radarAlpha>0){
+      // radar sweep — a rotating beam with a bright leading edge and a long
+      // fading trail, clearly visible behind the text (not just a texture)
+      var radR=Math.max(W,H)*.75;
+      var sweepAng=elapsed*1.3;
+      for(var swi=0;swi<40;swi++){
+        var trailAng=sweepAng-swi*0.045;
+        var trailA=(1-swi/40)*.16*radarAlpha;
+        ctx.beginPath();
+        ctx.moveTo(cx,cy);
+        ctx.arc(cx,cy,radR,trailAng,trailAng+.045);
+        ctx.closePath();
+        ctx.fillStyle='rgba(192,0,14,'+trailA.toFixed(3)+')';
+        ctx.fill();
+      }
+      // bright leading edge line of the sweep
       ctx.beginPath();
       ctx.moveTo(cx,cy);
-      ctx.arc(cx,cy,radR,trailAng,trailAng+.045);
-      ctx.closePath();
-      ctx.fillStyle='rgba(192,0,14,'+trailA.toFixed(3)+')';
-      ctx.fill();
-    }
-    // bright leading edge line of the sweep
-    ctx.beginPath();
-    ctx.moveTo(cx,cy);
-    ctx.lineTo(cx+Math.cos(sweepAng)*radR,cy+Math.sin(sweepAng)*radR);
-    ctx.strokeStyle='rgba(255,70,60,'+(0.5*termAlpha).toFixed(3)+')';
-    ctx.lineWidth=2;
-    ctx.shadowColor='rgba(255,40,30,'+(0.6*termAlpha).toFixed(3)+')';
-    ctx.shadowBlur=16;
-    ctx.stroke();
-    ctx.shadowBlur=0;ctx.shadowColor='transparent';
-    // concentric radar rings, clearly visible
-    for(var rri=1;rri<=4;rri++){
-      ctx.beginPath();
-      ctx.arc(cx,cy,radR*rri/4,0,Math.PI*2);
-      ctx.strokeStyle='rgba(192,0,14,'+(0.14*termAlpha).toFixed(3)+')';
-      ctx.lineWidth=1;
+      ctx.lineTo(cx+Math.cos(sweepAng)*radR,cy+Math.sin(sweepAng)*radR);
+      ctx.strokeStyle='rgba(255,70,60,'+(0.5*radarAlpha).toFixed(3)+')';
+      ctx.lineWidth=2;
+      ctx.shadowColor='rgba(255,40,30,'+(0.6*radarAlpha).toFixed(3)+')';
+      ctx.shadowBlur=16;
       ctx.stroke();
-    }
-    // a radar blip that lights up whenever the sweep crosses a keyword slot
-    for(var bki=0;bki<keywords.length;bki++){
-      var bkAng=((bki/keywords.length)*Math.PI*2-Math.PI/2)%(Math.PI*2);
-      var sweepNorm=sweepAng%(Math.PI*2);
-      var diff=Math.abs(((sweepNorm-bkAng+Math.PI)%(Math.PI*2))-Math.PI);
-      if(diff<0.12){
-        var blipR=radR*.55;
-        var bx=cx+Math.cos(bkAng)*blipR,by=cy+Math.sin(bkAng)*blipR;
-        ctx.beginPath();ctx.arc(bx,by,4,0,Math.PI*2);
-        ctx.fillStyle='rgba(255,90,70,'+(termAlpha*(1-diff/0.12)*.8).toFixed(2)+')';
-        ctx.shadowColor='rgba(255,60,40,.9)';ctx.shadowBlur=10;
-        ctx.fill();ctx.shadowBlur=0;ctx.shadowColor='transparent';
+      ctx.shadowBlur=0;ctx.shadowColor='transparent';
+      // concentric radar rings, clearly visible
+      for(var rri=1;rri<=4;rri++){
+        ctx.beginPath();
+        ctx.arc(cx,cy,radR*rri/4,0,Math.PI*2);
+        ctx.strokeStyle='rgba(192,0,14,'+(0.14*radarAlpha).toFixed(3)+')';
+        ctx.lineWidth=1;
+        ctx.stroke();
+      }
+      // a radar blip that lights up whenever the sweep crosses a keyword slot
+      for(var bki=0;bki<keywords.length;bki++){
+        var bkAng=((bki/keywords.length)*Math.PI*2-Math.PI/2)%(Math.PI*2);
+        var sweepNorm=sweepAng%(Math.PI*2);
+        var diff=Math.abs(((sweepNorm-bkAng+Math.PI)%(Math.PI*2))-Math.PI);
+        if(diff<0.12){
+          var blipR=radR*.55;
+          var bx=cx+Math.cos(bkAng)*blipR,by=cy+Math.sin(bkAng)*blipR;
+          ctx.beginPath();ctx.arc(bx,by,4,0,Math.PI*2);
+          ctx.fillStyle='rgba(255,90,70,'+(radarAlpha*(1-diff/0.12)*.8).toFixed(2)+')';
+          ctx.shadowColor='rgba(255,60,40,.9)';ctx.shadowBlur=10;
+          ctx.fill();ctx.shadowBlur=0;ctx.shadowColor='transparent';
+        }
       }
     }
 
@@ -1103,8 +1113,6 @@ function drawIntro(now){
     var sc6In=Math.min(1,(elapsed-P_SC6)/0.6);
     var sc6Out=elapsed>P_SLIDE?Math.max(0,1-(elapsed-P_SLIDE)/0.5):1;
     var sc6A=sc6In*sc6Out;
-    // one-time burst of code fragments converging into the title as it forms
-    if(!sc6FragSpawned){sc6FragSpawned=true;spawnDataFrags(cx,cy,14);}
     // glitch-in effect
     var sc6Size=Math.min(W*.22,90);
     ctx.font='800 '+sc6Size+'px "Manrope",sans-serif';
@@ -1365,24 +1373,6 @@ function drawIntro(now){
     ctx.fillRect(pp.x-pp.size/2,pp.y-pp.size/2,pp.size,pp.size);
   }
 
-  // ══════════ CONVERGING DATA FRAGMENTS ══════════
-  if(dataFrags.length){
-    ctx.font='700 17px "Courier New",monospace';
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    for(var dfi=dataFrags.length-1;dfi>=0;dfi--){
-      var df=dataFrags[dfi];
-      df.x+=(df.tx-df.x)*Math.min(1,realDt*5.5);
-      df.y+=(df.ty-df.y)*Math.min(1,realDt*5.5);
-      df.life-=realDt*0.9;
-      if(df.life<=0){dataFrags.splice(dfi,1);continue;}
-      ctx.fillStyle='rgba(255,110,90,'+df.life.toFixed(2)+')';
-      ctx.shadowColor='rgba(255,40,20,'+(df.life*.9).toFixed(2)+')';
-      ctx.shadowBlur=12;
-      ctx.fillText(df.text,df.x,df.y);
-    }
-    ctx.shadowBlur=0;ctx.shadowColor='transparent';
-  }
-
   // ══════════ LIGHTNING BOLTS (persist a few frames, visibly bright) ══════════
   for(var lbi=lightningBolts.length-1;lbi>=0;lbi--){
     var lb=lightningBolts[lbi];
@@ -1485,7 +1475,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.0</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.1</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -2666,7 +2656,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://media.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.0';
+var SC6_VERSION='2.9.1';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
