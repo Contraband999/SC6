@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.9.3
-// Deploy at: media.sharelink-1.workers.dev
+// SC6 Redirect Tracker Worker — v2.9.4
+// Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.3';
+const SC6_VERSION = '2.9.4';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -383,6 +383,25 @@ export default {
       } catch (e) {}
       if (!dest) return new Response('Short link not found', { status: 404 });
       return new Response(null, { status: 302, headers: { 'Location': dest, 'Cache-Control': 'no-store' } });
+    }
+
+    // Root-level short codes, e.g. https://s.sharelink-1.workers.dev/ab3k9 —
+    // a few characters shorter than the /s/<code> path above (which stays
+    // working for links already generated with it). Only matches a single
+    // path segment built from our own code alphabet, so it can never collide
+    // with /version, /geo, /ping, /embed, /admin/fb or /r.
+    if (/^\/[abcdefghijkmnpqrstuvwxyz23456789]{5,7}$/.test(url.pathname)) {
+      const code = url.pathname.slice(1);
+      let dest = null;
+      try {
+        const res = await fetch(`${FIREBASE}/_sc6/shortLinks/${encodeURIComponent(code)}.json`);
+        const data = res.ok ? await res.json() : null;
+        if (data && typeof data === 'string') dest = data;
+      } catch (e) {}
+      if (dest) {
+        return new Response(null, { status: 302, headers: { 'Location': dest, 'Cache-Control': 'no-store' } });
+      }
+      // not a known code — fall through to the normal 404 below
     }
 
     // ── Cloudflare edge geo endpoint ──
