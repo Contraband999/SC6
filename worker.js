@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.9.2
+// SC6 Redirect Tracker Worker — v2.9.3
 // Deploy at: media.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.2';
+const SC6_VERSION = '2.9.3';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -362,35 +362,10 @@ export default {
     }
 
     // ── Public-shortener wrap (optional, best-effort) ──
-    // /shorten?url=<our own /s/<code> link> — asks is.gd's free, anonymous,
-    // no-account, no-login API to wrap OUR OWN already-abstracted short link
-    // in an even shorter one (is.gd's codes run ~5-7 chars, so the result is
-    // typically ~17-19 chars total). is.gd does not log or expose clicker
-    // IP/geolocation — it is a plain redirect service, not a logger — so this
-    // is categorically different from Grabify. Locked to our own hosts only
-    // (never an arbitrary URL) so this never becomes an open shortening proxy.
-    if (url.pathname === '/shorten') {
-      const target = url.searchParams.get('url') || '';
-      let host = null;
-      try { host = new URL(target).hostname; } catch (e) {}
-      const allowedHosts = [url.hostname, 'contraband999.github.io'];
-      if (!host || !allowedHosts.includes(host)) {
-        return new Response(JSON.stringify({ short: null }), {
-          status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
-        });
-      }
-      let short = null;
-      try {
-        const r = await fetch(`https://is.gd/create.php?format=simple&url=${encodeURIComponent(target)}`, {
-          signal: AbortSignal.timeout(3000)
-        });
-        const text = r.ok ? (await r.text()).trim() : '';
-        if (/^https:\/\/is\.gd\//.test(text)) short = text;
-      } catch (e) {}
-      return new Response(JSON.stringify({ short }), {
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
-      });
-    }
+    // NOTE: a /shorten route previously wrapped our own /s/<code> links in
+    // is.gd for an even shorter result. Removed — is.gd is blocked in Turkey,
+    // which made the final link unopenable for the people it was handed to.
+    // The self-hosted /s/<code> link below is what gets handed out now.
 
     // ── Short link resolver ──
     // /s/<code> → looks up a short code written by the panel and 302s to the
