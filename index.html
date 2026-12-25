@@ -1323,7 +1323,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.18</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.19</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1338,6 +1338,11 @@ document.addEventListener('DOMContentLoaded',function(){
   </div>
   <div id="homeClock"></div>
   <div style="margin-top:8px;font-size:.62rem;font-weight:600;letter-spacing:.12em;color:rgba(192,0,14,.5);text-transform:uppercase">Made by Puro &lt;3</div>
+</div>
+
+<!-- ══════════ EYE OVERLOAD VIDEO ══════════ -->
+<div id="eyeOverloadOverlay" style="display:none;position:fixed;inset:0;z-index:99999;background:#000;opacity:0;transition:opacity .6s ease">
+  <video id="eyeOverloadVideo" src="assets/eye-overload.mp4" playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
 </div>
 
 <!-- ══════════ ARCHIVE MODAL ══════════ -->
@@ -2609,7 +2614,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.18';
+var SC6_VERSION='2.9.19';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -8699,8 +8704,43 @@ document.addEventListener('touchstart',function(e){
   if(r.width<1||r.height<1)return;
   emx=(e.touches[0].clientX-r.left)/r.width;emy=(e.touches[0].clientY-r.top)/r.height;elmm=performance.now();
 },{passive:true});
+var eClickTimes=[];
+function eCheckOverload(){
+  var nowMs=Date.now();
+  eClickTimes.push(nowMs);
+  eClickTimes=eClickTimes.filter(function(t){return nowMs-t<30000;});
+  if(eClickTimes.length>10){
+    eClickTimes=[];
+    eTriggerOverload();
+  }
+}
+function eTriggerOverload(){
+  var overlay=document.getElementById('eyeOverloadOverlay');
+  var vid=document.getElementById('eyeOverloadVideo');
+  if(!overlay||!vid)return;
+  overlay.style.display='block';
+  // force reflow so the opacity transition actually fades in, then darken
+  void overlay.offsetWidth;
+  overlay.style.opacity='1';
+  vid.currentTime=0;
+  setTimeout(function(){
+    vid.play().catch(function(){});
+  },500);
+  function eCloseOverload(){
+    overlay.style.opacity='0';
+    vid.removeEventListener('ended',eCloseOverload);
+    overlay.removeEventListener('click',eCloseOverload);
+    setTimeout(function(){
+      overlay.style.display='none';
+      vid.pause();
+    },600);
+  }
+  vid.addEventListener('ended',eCloseOverload);
+  overlay.addEventListener('click',eCloseOverload);
+}
 function eHandleClick(){
   var now=performance.now();
+  eCheckOverload();
   if(now-elastBlinkCmd<300)return;
   elastBlinkCmd=now;eblinkT=0;
   if(!eAudioReady){try{eMkAudio();eAudioReady=1;}catch(e){}}
