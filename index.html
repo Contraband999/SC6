@@ -310,8 +310,8 @@ section .sec-body{padding:14px 16px}
 .dis-head h3{margin:0 0 2px;overflow-wrap:anywhere}
 .dis-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px;margin-bottom:10px;min-width:0;max-width:100%;box-sizing:border-box}
 .dis-title{font-size:.8rem;font-weight:700;color:#eee;margin-bottom:4px;overflow-wrap:anywhere}
-.dis-status{font-size:.72rem;color:#999;line-height:1.5;margin-bottom:8px;overflow-wrap:anywhere;word-break:break-word;min-width:0}
-.dis-status.on-warn{color:#f5c800}
+.dis-status{font-size:.72rem;color:#999;line-height:1.5;margin-top:8px;overflow-wrap:anywhere;word-break:break-word;min-width:0}
+.dis-status.on-warn{color:#ff6b6b}
 .dis-status.on-danger{color:#ff6b6b}
 .dis-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
 .dis-input{flex:1 1 150px;min-width:0;max-width:100%;font-size:.72rem;padding:6px 8px;box-sizing:border-box}
@@ -1322,7 +1322,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.8</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.9</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1618,11 +1618,11 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
   </div>
   <div class="dis-card">
     <div class="dis-title">Maintenance banner</div>
-    <div class="dis-status" id="opMaintStatus">Checking…</div>
     <div class="dis-controls">
       <input type="text" id="opMaintReason" maxlength="160" placeholder="Reason (optional)" class="dis-input">
       <button class="btn-sm" id="opMaintToggle">—</button>
     </div>
+    <div class="dis-status" id="opMaintStatus">Checking…</div>
   </div>
   <div id="opDisableList"></div>
 </div>
@@ -2521,7 +2521,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.8';
+var SC6_VERSION='2.9.9';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -5088,7 +5088,7 @@ function setDisStatus(el,text,tone){el.textContent=text;el.className='dis-status
 function refreshOpMaint(){
   fetch(fbUrl('_sc6/maintenance')).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(m){
     var on=!!(m&&m.on);
-    setDisStatus(document.getElementById('opMaintStatus'),on?'On'+(m.reason?': '+m.reason:''):'Off',on?'on-warn':'');
+    setDisStatus(document.getElementById('opMaintStatus'),on?'On'+(m.reason?': '+m.reason:''):'Off',on?'on-danger':'');
     document.getElementById('opMaintToggle').textContent=on?'Turn off':'Turn on';
   });
 }
@@ -5116,7 +5116,7 @@ function buildDisableRows(){
     var btn=document.createElement('button');btn.className='btn-sm';btn.id='opDis_btn_'+k[0];btn.textContent='—';
     btn.addEventListener('click',function(){toggleDisable(k[0],k[1]);});
     ctl.appendChild(inp);ctl.appendChild(btn);
-    card.appendChild(title);card.appendChild(st);card.appendChild(ctl);
+    card.appendChild(title);card.appendChild(ctl);card.appendChild(st);
     list.appendChild(card);
   });
 }
