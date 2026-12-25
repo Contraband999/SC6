@@ -299,6 +299,7 @@ section .sec-body{padding:14px 16px}
 }
 .panel-view.open{display:block;animation:viewIn .25s cubic-bezier(.22,1,.36,1) both}
 @keyframes viewIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes updatesPop{from{opacity:0;transform:scale(.92) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
 .panel-back{
   display:inline-flex;align-items:center;gap:6px;background:none;border:none;
   color:rgba(255,255,255,.35);font-size:.78rem;font-family:'Manrope',sans-serif;
@@ -1322,7 +1323,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.15</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.16</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1341,16 +1342,18 @@ document.addEventListener('DOMContentLoaded',function(){
 
 <!-- ══════════ ARCHIVE MODAL ══════════ -->
 <!-- ══════════ RECENT UPDATES OVERLAY ══════════ -->
-<div id="devUpdatesOverlay" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(4,4,10,.96);backdrop-filter:blur(4px);flex-direction:column">
-  <div style="flex:1;overflow-y:auto;padding:28px 20px 10px;max-width:440px;margin:0 auto;width:100%;box-sizing:border-box">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;color:#f5c800">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6Z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
-      <h2 style="margin:0;font-size:1rem;font-weight:800;letter-spacing:.03em">What's new</h2>
+<div id="devUpdatesOverlay" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.8);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;box-sizing:border-box">
+  <div id="devUpdatesModal" style="width:100%;max-width:420px;max-height:min(600px,84dvh);display:flex;flex-direction:column;background:#111018;border:1px solid rgba(245,200,0,.4);border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.6),0 0 50px rgba(245,200,0,.12);animation:updatesPop .28s cubic-bezier(.22,1,.36,1) both">
+    <div style="flex:1;overflow-y:auto;padding:24px 22px 6px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;color:#f5c800">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6Z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
+        <h2 style="margin:0;font-size:1rem;font-weight:800;letter-spacing:.03em">What's new</h2>
+      </div>
+      <ul id="devUpdatesList" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px"></ul>
     </div>
-    <ul id="devUpdatesList" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px"></ul>
-  </div>
-  <div style="padding:14px 20px calc(18px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.08)">
-    <button class="btn" id="devUpdatesClose" style="width:100%">Close</button>
+    <div style="padding:16px 22px calc(18px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(245,200,0,.15)">
+      <button id="devUpdatesClose" style="width:100%;display:block;background:#f5c800;border:none;border-radius:10px;padding:13px 16px;color:#1a1400;font-weight:800;font-size:.85rem;letter-spacing:.02em;cursor:pointer;box-shadow:0 4px 18px rgba(245,200,0,.3);transition:filter .15s,transform .15s" onmousedown="this.style.transform='scale(.97)'" onmouseup="this.style.transform=''" onmouseleave="this.style.transform=''">Close</button>
+    </div>
   </div>
 </div>
 
@@ -2600,7 +2603,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.15';
+var SC6_VERSION='2.9.16';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
