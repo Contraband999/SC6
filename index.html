@@ -1322,7 +1322,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.13</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.14</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1340,6 +1340,20 @@ document.addEventListener('DOMContentLoaded',function(){
 </div>
 
 <!-- ══════════ ARCHIVE MODAL ══════════ -->
+<!-- ══════════ RECENT UPDATES OVERLAY ══════════ -->
+<div id="devUpdatesOverlay" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(4,4,10,.96);backdrop-filter:blur(4px);flex-direction:column">
+  <div style="flex:1;overflow-y:auto;padding:28px 20px 10px;max-width:440px;margin:0 auto;width:100%;box-sizing:border-box">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;color:#f5c800">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6Z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
+      <h2 style="margin:0;font-size:1rem;font-weight:800;letter-spacing:.03em">What's new</h2>
+    </div>
+    <ul id="devUpdatesList" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px"></ul>
+  </div>
+  <div style="padding:14px 20px calc(18px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.08)">
+    <button class="btn" id="devUpdatesClose" style="width:100%">Close</button>
+  </div>
+</div>
+
 <div id="archiveModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);align-items:center;justify-content:center">
   <div style="background:#0d0d14;border:1px solid rgba(192,0,14,.3);border-radius:14px;padding:22px 20px;width:calc(100% - 40px);max-width:340px;box-shadow:0 0 40px rgba(192,0,14,.15)">
     <div style="font-size:.7rem;font-weight:700;letter-spacing:.15em;color:rgba(192,0,14,.7);text-transform:uppercase;margin-bottom:14px">🗂 Move to Archive</div>
@@ -1356,14 +1370,18 @@ document.addEventListener('DOMContentLoaded',function(){
 <div class="panel-view" id="devView">
   <button class="panel-back" id="devBack">‹ Back</button>
   <div id="devMaintBanner" style="display:none;margin-bottom:12px;background:rgba(245,200,0,.1);border:1px solid rgba(245,200,0,.35);border-radius:10px;padding:12px 14px;text-align:center">
-    <div style="font-size:.6rem;font-weight:700;letter-spacing:.12em;color:#f5c800;opacity:.8;margin-bottom:4px">MAINTENANCE</div>
-    <p style="font-size:.82rem;color:#f5c800;font-weight:600;line-height:1.5;margin:0" id="devMaintText"></p>
+    <div style="display:flex;align-items:center;justify-content:center;gap:6px;color:#f5c800;margin-bottom:6px">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none"/></svg>
+      <span style="font-size:.6rem;font-weight:700;letter-spacing:.12em;opacity:.85">MAINTENANCE</span>
+    </div>
+    <p style="font-size:.78rem;color:#f5c800;font-weight:600;line-height:1.5;margin:0" id="devMaintText">It's strongly suggested not to use the panel while it's under maintenance.</p>
+    <p style="display:none;font-size:.74rem;color:#e0c070;line-height:1.5;margin:8px 0 0;padding:7px 9px;background:rgba(0,0,0,.15);border-radius:7px" id="devMaintReasonLine"></p>
   </div>
 
   <!-- Code gate -->
   <div id="devGate">
     <div id="devLockedBanner" style="display:none;margin-bottom:12px;background:rgba(192,0,14,.1);border:1px solid rgba(192,0,14,.35);border-radius:12px;padding:18px 16px;text-align:center">
-      <div style="font-size:1.5rem;margin-bottom:8px">🔒</div>
+      <div style="color:#ff4444;margin-bottom:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
       <div style="font-size:.88rem;font-weight:700;color:#ff6b6b;margin-bottom:4px">Dev Panel Disabled</div>
       <div style="font-size:.72rem;color:rgba(255,107,107,.7)">Under maintenance — check back later.</div>
     </div>
@@ -1617,7 +1635,7 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
     <p class="note" style="margin:4px 0 0">Control what dev users see. Reasons are shown to them.</p>
   </div>
   <div class="dis-card">
-    <div class="dis-title">Maintenance banner</div>
+    <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none"/></svg>Maintenance banner</div>
     <div class="dis-controls">
       <input type="text" id="opMaintReason" maxlength="160" placeholder="Reason (optional)" class="dis-input">
       <button class="btn-sm" id="opMaintToggle">—</button>
@@ -1625,6 +1643,16 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
     <div class="dis-status" id="opMaintStatus">Checking…</div>
   </div>
   <div id="opDisableList"></div>
+
+  <div class="dis-card">
+    <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6Z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>Recent updates</div>
+    <p class="note" style="margin:0 0 8px">Shown full-screen to devs who haven't seen them since their last visit. Keep this free of sensitive details.</p>
+    <div id="opUpdatesList"></div>
+    <div class="dis-controls" style="margin-top:8px">
+      <input type="text" id="opUpdateNew" maxlength="200" placeholder="New update text…" class="dis-input">
+      <button class="btn-sm" id="opUpdateAdd">Add</button>
+    </div>
+  </div>
 </div>
 
 <div class="panel-view" id="opView">
@@ -1859,12 +1887,19 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
 
         <!-- Panel lock -->
         <section>
-          <div class="sec-head"><h3>Dev panel access</h3><p class="note" style="margin:4px 0 0">Lock or unlock the entire dev panel for all users.</p></div>
+          <div class="sec-head"><h3>Dev panel access</h3><p class="note" style="margin:4px 0 0">Lock or unlock the entire dev panel for all users, optionally for a set time.</p></div>
           <div class="sec-body">
             <div class="row">
               <span class="label" id="opLockStatus">Status: checking…</span>
               <button class="btn-sm" id="opToggleLock">—</button>
             </div>
+            <div class="row" id="opLockDurationRow" style="flex-wrap:wrap;gap:6px;margin-top:8px">
+              <input type="number" min="0" max="99" id="opLockH" placeholder="hh" style="width:52px;text-align:center">
+              <input type="number" min="0" max="59" id="opLockM" placeholder="mm" style="width:52px;text-align:center">
+              <input type="number" min="0" max="59" id="opLockS" placeholder="ss" style="width:52px;text-align:center">
+              <input type="text" id="opLockReason" maxlength="160" placeholder="Reason (optional)" style="flex:1 1 140px">
+            </div>
+            <p class="note" style="margin:4px 0 0">Leave hh/mm/ss blank or 0 to lock until manually unlocked.</p>
           </div>
         </section>
 
@@ -2506,10 +2541,53 @@ function operatorLogUrl(){return fbUrl('_sc6/operatorLog')}
 function devPasswordsUrl(){return fbUrl('_sc6/devPasswords')}
 function devBansUrl(){return fbUrl('_sc6/devBans')}
 function devLockedUrl(){return fbUrl('_sc6/devLocked')}
+// Normalizes the raw _sc6/devLocked value (legacy boolean, {locked,reason}, or
+// {locked,reason,until}) and auto-expires a timed lock once `until` has passed.
+function lockInfo(v){
+  if(v===true)return{locked:true,reason:'',until:null};
+  if(v&&v.locked===true){
+    if(v.until&&v.until<=Date.now())return{locked:false,reason:'',until:null};
+    return{locked:true,reason:v.reason||'',until:v.until||null};
+  }
+  return{locked:false,reason:'',until:null};
+}
+function fmtCountdown(ms){
+  var s=Math.max(0,Math.ceil(ms/1000));
+  var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;
+  function pad(n){return n<10?'0'+n:''+n;}
+  return(h>0?h+':'+pad(m):m)+':'+pad(sec);
+}
+var _lockCountdownTimer=null;
+function renderLockBanner(banner,info,onExpire){
+  if(_lockCountdownTimer){clearInterval(_lockCountdownTimer);_lockCountdownTimer=null;}
+  var lockIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  banner.innerHTML='<div style="color:#ff4444;margin-bottom:6px">'+lockIcon+'</div>'
+    +'<div style="font-size:1rem;font-weight:800;color:#ff4444;margin-bottom:6px">Panel locked by operator.</div>'
+    +'<div style="font-size:.78rem;color:#aaa;line-height:1.5">Contact the operator if you need access.</div>'
+    +(info.reason?('<div style="font-size:.78rem;color:#ccc;margin-top:8px;padding:8px 10px;background:rgba(255,255,255,.05);border-radius:6px;text-align:left"><span style="color:#ff6b6b;font-weight:600">Operator reason: </span>'+info.reason+'</div>'):'')
+    +(info.until?'<div id="devLockCountdown" style="font-size:.78rem;color:#ffb347;font-weight:700;margin-top:10px"></div>':'')
+    +'<button class="btn-sm" onclick="location.reload()" style="margin-top:12px;font-size:.72rem;width:100%;padding:7px">← Back to login</button>';
+  banner.style.display='';
+  if(info.until){
+    var cd=document.getElementById('devLockCountdown');
+    var tick=function(){
+      var rem=info.until-Date.now();
+      if(rem<=0){
+        if(_lockCountdownTimer){clearInterval(_lockCountdownTimer);_lockCountdownTimer=null;}
+        if(typeof onExpire==='function')onExpire();
+        return;
+      }
+      if(cd)cd.textContent='Unlocks in '+fmtCountdown(rem);
+    };
+    tick();
+    _lockCountdownTimer=setInterval(tick,1000);
+  }
+}
 function devMainDisabledUrl(){return fbUrl('_sc6/devMainDisabled')}
 function devAltDisabledUrl(){return fbUrl('_sc6/devAltDisabled')}
 function devMessageUrl(){return fbUrl('_sc6/devMessage')}
 function announcementUrl(){return fbUrl('_sc6/announcement')}
+function updatesUrl(){return fbUrl('_sc6/updates')}
 function trapLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/trapLinks')}
 function trapLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/trapLogs'+(id?'/'+id:''))}
 // Operator versions — use the operator's selected workspace (getOpWs), not the dev workspace
@@ -2521,7 +2599,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.13';
+var SC6_VERSION='2.9.14';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -3522,19 +3600,22 @@ function show(id){
 document.getElementById('btnDev').addEventListener('click',function(){
   show('devView');
   loadDevAnnouncement();
-  fetch(devLockedUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(locked){
-    var isLocked=locked===true||(locked&&locked.locked===true);
-    var lockReason=locked&&locked.reason?locked.reason:'';
+  refreshDevGateLock();
+});
+function refreshDevGateLock(){
+  fetch(devLockedUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(raw){
+    var info=lockInfo(raw);
     var banner=document.getElementById('devLockedBanner');
     var section=document.getElementById('devGateSection');
-    if(isLocked){
-      banner.innerHTML='<div style="font-size:1rem;font-weight:800;color:#ff4444;margin-bottom:6px">🔒 Dev panel is locked.</div>'
-        +'<div style="font-size:.78rem;color:#aaa;line-height:1.5">The dev panel has been locked. Contact the operator.</div>'
-        +(lockReason?'<div style="font-size:.78rem;color:#ccc;margin-top:8px;padding:8px 10px;background:rgba(255,255,255,.05);border-radius:6px;text-align:left"><span style="color:#ff6b6b;font-weight:600">Operator reason:</span> '+lockReason.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div>':'');
-      banner.style.display='';section.style.display='none';
-    } else {banner.style.display='none';section.style.display='';}
+    if(info.locked){
+      renderLockBanner(banner,info,function(){refreshDevGateLock();});
+      section.style.display='none';
+    } else {
+      if(_lockCountdownTimer){clearInterval(_lockCountdownTimer);_lockCountdownTimer=null;}
+      banner.style.display='none';section.style.display='';
+    }
   });
-});
+}
 document.getElementById('btnOp').addEventListener('click',function(){show('opView');});
 document.getElementById('devBack').addEventListener('click',function(){
   _devWatchdogStop();
@@ -3720,7 +3801,8 @@ function _devWatchdogStart(code){
     var base=FIREBASE_BASE+'_sc6/';
     // Check devLocked
     fetch(base+'devLocked.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(locked){
-      if(locked===true){
+      var info=lockInfo(locked);
+      if(info.locked){
         _devWatchdogStop();
         // Show kick screen
         var gate=document.getElementById('devGate');
@@ -3736,10 +3818,7 @@ function _devWatchdogStart(code){
             gate.insertBefore(banner,gate.firstChild);
           }
           banner.style.cssText='margin:20px 0;background:rgba(192,0,14,.12);border:1px solid rgba(192,0,14,.4);border-radius:10px;padding:18px 16px;text-align:center';
-          banner.innerHTML='<div style="font-size:1.1rem;font-weight:800;color:#ff4444;margin-bottom:8px">🔒 Panel locked by operator.</div>'
-            +'<div style="font-size:.78rem;color:#aaa;line-height:1.5">The dev panel has been locked. Contact the operator.</div>'
-            +'<button class="btn-sm" onclick="location.reload()" style="margin-top:12px;font-size:.72rem;width:100%;padding:7px">← Back to login</button>';
-          banner.style.display='';
+          renderLockBanner(banner,info,function(){_devWatchdogStop();});
         }
         return;
       }
@@ -3801,6 +3880,7 @@ function openDev(whichCode){
   document.getElementById('devGate').style.display='none';
   document.getElementById('devContent').style.display='';
   exLog('Dev panel opened','Code: '+codeDisplay,'dev '+_currentDevCode);
+  if(typeof checkDevUpdates==='function')checkDevUpdates(_currentDevCode);
   fireGlobalAlerts('dev_panel_opened',_currentDevCode,'Dev panel opened — Code: '+codeDisplay,'');
   _devSessionStats={hits:0,tracker:0,msgs:0,links:0};
   // Session timer — live counter in banner
@@ -4044,7 +4124,7 @@ function tryDevCode(){
   if(!_loginAllowed()){shake(inp);inp.value='';return;}
   // Check lock
   fetch(devLockedUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(locked){
-    if(locked===true||(locked&&locked.locked===true)){exLog('Dev login blocked','Panel is locked','unknown');shake(inp);inp.value='';return;}
+    if(lockInfo(locked).locked){exLog('Dev login blocked','Panel is locked','unknown');shake(inp);inp.value='';return;}
     // Check passwords stored in Firebase (plain text comparison)
     fetch(devPasswordsUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
       var arr=extrasFromRaw(d);
@@ -5059,24 +5139,33 @@ document.getElementById('devRedirCopyAll').addEventListener('click',function(){
 // ── Lock ──
 function refreshOpLock(){
   fetch(devLockedUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(v){
-    var on=v===true||(v&&v.locked===true);
-    var reason=v&&v.reason?v.reason:'';
-    document.getElementById('opLockStatus').textContent='Dev panel: '+(on?'Locked'+(reason?' — "'+reason+'"':''):'Unlocked');
-    document.getElementById('opToggleLock').textContent=on?'Unlock':'Lock';
-    document.getElementById('opToggleLock').style.color=on?'#ff6b6b':'';
+    var info=lockInfo(v);
+    var extra=info.reason?' — "'+info.reason+'"':'';
+    if(info.until)extra+=' (unlocks in '+fmtCountdown(info.until-Date.now())+')';
+    document.getElementById('opLockStatus').textContent='Dev panel: '+(info.locked?'Locked'+extra:'Unlocked');
+    document.getElementById('opToggleLock').textContent=info.locked?'Unlock':'Lock';
+    document.getElementById('opToggleLock').style.color=info.locked?'#ff6b6b':'';
+    document.getElementById('opLockDurationRow').style.display=info.locked?'none':'flex';
   });
 }
 document.getElementById('opToggleLock').addEventListener('click',function(){
   fetch(devLockedUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(v){
-    var on=v===true||(v&&v.locked===true);
-    if(on){
-      // Unlocking — no reason needed
+    var info=lockInfo(v);
+    if(info.locked){
       syncFetch(devLockedUrl(),{method:'PUT',body:JSON.stringify(false)}).then(function(){exLog('Dev panel unlocked','','operator',true);refreshOpLock();}).catch(function(e){alert('Failed: '+e.message);});
     } else {
-      var reason=window.prompt('Operator reason (optional — shown to users who try to log in):','');
-      if(reason===null)return; // cancelled
-      var payload=reason?{locked:true,reason:reason}:true;
-      syncFetch(devLockedUrl(),{method:'PUT',body:JSON.stringify(payload)}).then(function(){exLog('Dev panel locked','Reason: '+(reason||'none'),'operator',true);refreshOpLock();}).catch(function(e){alert('Failed: '+e.message);});
+      var h=parseInt(document.getElementById('opLockH').value,10)||0;
+      var m=parseInt(document.getElementById('opLockM').value,10)||0;
+      var sec=parseInt(document.getElementById('opLockS').value,10)||0;
+      var reason=(document.getElementById('opLockReason').value||'').trim();
+      var totalSec=h*3600+m*60+sec;
+      var until=totalSec>0?(Date.now()+totalSec*1000):null;
+      var payload={locked:true,reason:reason,until:until};
+      syncFetch(devLockedUrl(),{method:'PUT',body:JSON.stringify(payload)}).then(function(){
+        exLog('Dev panel locked',(until?'For '+fmtCountdown(totalSec*1000)+'. ':'')+'Reason: '+(reason||'none'),'operator',true);
+        document.getElementById('opLockH').value='';document.getElementById('opLockM').value='';document.getElementById('opLockS').value='';document.getElementById('opLockReason').value='';
+        refreshOpLock();
+      }).catch(function(e){alert('Failed: '+e.message);});
     }
   });
 });
@@ -5143,10 +5232,81 @@ function toggleDisable(key,label){
     }).catch(function(e){alert('Failed: '+e.message);});
   });
 }
-document.getElementById('btnDisables').addEventListener('click',function(){show('disablesView');});
+document.getElementById('btnDisables').addEventListener('click',function(){show('disablesView');refreshOpUpdates();});
 document.getElementById('disBack').addEventListener('click',function(){show('opView');});
-buildDisableRows();refreshOpMaint();refreshDisables();
+buildDisableRows();refreshOpMaint();refreshDisables();refreshOpUpdates();
 setInterval(function(){refreshOpMaint();refreshDisables();},30000);
+
+// ── Recent updates (operator editor) ──
+function refreshOpUpdates(){
+  fetch(updatesUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
+    var list=document.getElementById('opUpdatesList');
+    if(!list)return;
+    list.innerHTML='';
+    if(!d)return;
+    var keys=Object.keys(d).sort(function(a,b){return new Date(d[a].at)-new Date(d[b].at);}).reverse();
+    keys.forEach(function(k){
+      var u=d[k];
+      var row=document.createElement('div');
+      row.style.cssText='display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06);min-width:0';
+      var txt=document.createElement('div');
+      txt.style.cssText='flex:1;font-size:.72rem;color:#ccc;line-height:1.5;overflow-wrap:anywhere;min-width:0';
+      txt.textContent=u.text;
+      var del=document.createElement('button');
+      del.className='btn-sm danger';
+      del.style.cssText='font-size:.62rem;flex-shrink:0';
+      del.textContent='Delete';
+      del.addEventListener('click',function(){
+        syncFetch(fbUrl('_sc6/updates/'+k),{method:'DELETE'}).then(function(){exLog('Update removed',u.text.slice(0,60),'operator',true);refreshOpUpdates();}).catch(function(e){alert('Failed: '+e.message);});
+      });
+      row.appendChild(txt);row.appendChild(del);
+      list.appendChild(row);
+    });
+  });
+}
+document.getElementById('opUpdateAdd').addEventListener('click',function(){
+  var inp=document.getElementById('opUpdateNew');
+  var txt=(inp.value||'').trim().slice(0,200);
+  if(!txt)return;
+  syncFetch(updatesUrl(),{method:'POST',body:JSON.stringify({text:txt,at:new Date().toISOString()})})
+    .then(function(){exLog('Update added',txt.slice(0,80),'operator',true);inp.value='';refreshOpUpdates();})
+    .catch(function(e){alert('Failed: '+e.message);});
+});
+
+// ── Recent updates (dev side — full-screen, shown once per device since last close) ──
+function checkDevUpdates(code){
+  fetch(updatesUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
+    if(!d||!code||code==='?')return;
+    var items=Object.keys(d).map(function(k){return d[k];}).filter(function(u){return u&&u.text&&u.at;});
+    if(!items.length)return;
+    var seenKey='sc6UpdatesSeen_'+code;
+    var seenTs=parseInt(localStorage.getItem(seenKey)||'0',10);
+    var fresh=items.filter(function(u){return new Date(u.at).getTime()>seenTs;});
+    if(!fresh.length)return;
+    fresh.sort(function(a,b){return new Date(b.at)-new Date(a.at);});
+    var list=document.getElementById('devUpdatesList');
+    list.innerHTML='';
+    fresh.forEach(function(u){
+      var li=document.createElement('li');
+      li.style.cssText='background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:10px 12px';
+      var p=document.createElement('div');
+      p.style.cssText='font-size:.8rem;color:#ddd;line-height:1.55;overflow-wrap:anywhere';
+      p.textContent=u.text;
+      var t=document.createElement('div');
+      t.style.cssText='font-size:.62rem;color:#666;margin-top:5px';
+      t.textContent=new Date(u.at).toLocaleString();
+      li.appendChild(p);li.appendChild(t);
+      list.appendChild(li);
+    });
+    var maxTs=Math.max.apply(null,items.map(function(u){return new Date(u.at).getTime();}));
+    var overlay=document.getElementById('devUpdatesOverlay');
+    overlay.style.display='flex';
+    document.getElementById('devUpdatesClose').onclick=function(){
+      overlay.style.display='none';
+      localStorage.setItem(seenKey,String(maxTs));
+    };
+  });
+}
 
 // ── Dev side: maintenance banner and grayed-out disabled sections ──
 function applyDevControls(){
@@ -5155,7 +5315,9 @@ function applyDevControls(){
     if(!bar)return;
     if(m&&m.on){
       bar.style.display='block';
-      document.getElementById('devMaintText').textContent=m.reason?m.reason:'Maintenance in progress.';
+      var reasonLine=document.getElementById('devMaintReasonLine');
+      if(m.reason){reasonLine.textContent=m.reason;reasonLine.style.display='block';}
+      else{reasonLine.style.display='none';}
     } else {
       bar.style.display='none';
     }
@@ -5182,11 +5344,18 @@ function applyDevControls(){
       if(!note){
         note=document.createElement('div');
         note.className='dev-dis-note';
-        note.style.cssText='pointer-events:auto;text-align:center;margin:0 0 8px;background:rgba(192,0,14,.12);border:1px solid rgba(192,0,14,.4);border-radius:8px;padding:8px 10px;font-size:.72rem;color:#ff6b6b;line-height:1.5';
+        note.style.cssText='pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;margin:0 0 8px;background:rgba(192,0,14,.12);border:1px solid rgba(192,0,14,.4);border-radius:8px;padding:8px 10px;font-size:.72rem;color:#ff6b6b;line-height:1.5';
+        var icon=document.createElement('span');
+        icon.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="5.5" y1="5.5" x2="18.5" y2="18.5"/></svg>';
+        icon.style.cssText='flex-shrink:0;display:inline-flex';
+        var msg=document.createElement('span');
+        msg.className='dev-dis-msg';
+        note.appendChild(icon);note.appendChild(msg);
         sec.insertBefore(note,sec.firstChild);
       }
-      note.style.display='block';
-      note.textContent=(limitedId?'New links disabled by operator':'Disabled by operator')+(d.reason?' — reason: '+d.reason:'')+(d.at?' ('+new Date(d.at).toLocaleString()+')':'');
+      note.style.display='flex';
+      var msgEl=note.querySelector('.dev-dis-msg');
+      msgEl.textContent=(limitedId?'New links disabled by operator':'Disabled by operator')+(d.reason?' — reason: '+d.reason:'')+(d.at?' ('+new Date(d.at).toLocaleString()+')':'');
     });
   });
 }
