@@ -1323,7 +1323,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.16</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.17</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1648,6 +1648,21 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
   <div id="opDisableList"></div>
 
   <div class="dis-card">
+    <div class="dis-title">Error links — active</div>
+    <div class="dis-controls">
+      <span class="label" id="opTrapLinksStatus">Error links: checking…</span>
+      <button class="btn-sm" id="opTrapToggleLinks">—</button>
+    </div>
+  </div>
+  <div class="dis-card">
+    <div class="dis-title">Error links — generation</div>
+    <div class="dis-controls">
+      <span class="label" id="opTrapGenStatus">Generation: checking…</span>
+      <button class="btn-sm" id="opTrapToggleGen">—</button>
+    </div>
+  </div>
+
+  <div class="dis-card">
     <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6Z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>Recent updates</div>
     <p class="note" style="margin:0 0 8px">Shown full-screen to devs who haven't seen them since their last visit. Keep this free of sensitive details.</p>
     <div id="opUpdatesList"></div>
@@ -1787,16 +1802,8 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
 
         <!-- Error links -->
         <section>
-          <div class="sec-head"><h3>Error links</h3><p class="note" style="margin:4px 0 0">Fake 404 trap links — toggle on/off or delete all.</p></div>
+          <div class="sec-head"><h3>Error links</h3><p class="note" style="margin:4px 0 0">Fake 404 trap links — delete all, or use Disables &amp; maintenance to turn links/generation on or off.</p></div>
           <div class="sec-body">
-            <div class="row">
-              <span class="label" id="opTrapLinksStatus">Error links: checking…</span>
-              <button class="btn-sm" id="opTrapToggleLinks">—</button>
-            </div>
-            <div class="row">
-              <span class="label" id="opTrapGenStatus">Generation: checking…</span>
-              <button class="btn-sm" id="opTrapToggleGen">—</button>
-            </div>
             <div class="row" style="margin-top:4px">
               <button class="btn-sm" id="opTrapRefresh">Refresh list</button>
               <button class="btn-sm" id="opTrapAutoRefreshToggle" style="font-size:.65rem;color:#555;border-color:rgba(255,255,255,.12)" title="Auto-refresh every 30s">↻ Auto</button>
@@ -2603,7 +2610,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.16';
+var SC6_VERSION='2.9.17';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -5236,7 +5243,7 @@ function toggleDisable(key,label){
     }).catch(function(e){alert('Failed: '+e.message);});
   });
 }
-document.getElementById('btnDisables').addEventListener('click',function(){show('disablesView');refreshOpUpdates();});
+document.getElementById('btnDisables').addEventListener('click',function(){show('disablesView');refreshOpUpdates();if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();});
 document.getElementById('disBack').addEventListener('click',function(){show('opView');});
 buildDisableRows();refreshOpMaint();refreshDisables();refreshOpUpdates();
 setInterval(function(){refreshOpMaint();refreshDisables();},30000);
