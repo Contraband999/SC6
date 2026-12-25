@@ -307,6 +307,15 @@ section .sec-body{padding:14px 16px}
 }
 #devBack:hover{color:#ff3333;transform:translateX(-3px);text-shadow:0 0 10px rgba(192,0,14,.5)}
 #opBack:hover{color:#9f7aea;transform:translateX(-3px);text-shadow:0 0 10px rgba(159,122,234,.5)}
+.dis-head h3{margin:0 0 2px;overflow-wrap:anywhere}
+.dis-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px;margin-bottom:10px;min-width:0;max-width:100%;box-sizing:border-box}
+.dis-title{font-size:.8rem;font-weight:700;color:#eee;margin-bottom:4px;overflow-wrap:anywhere}
+.dis-status{font-size:.72rem;color:#999;line-height:1.5;margin-bottom:8px;overflow-wrap:anywhere;word-break:break-word;min-width:0}
+.dis-status.on-warn{color:#f5c800}
+.dis-status.on-danger{color:#ff6b6b}
+.dis-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.dis-input{flex:1 1 150px;min-width:0;max-width:100%;font-size:.72rem;padding:6px 8px;box-sizing:border-box}
+.dis-controls .btn-sm{flex:0 0 auto}
 .panel-back:active{opacity:.7}
 
 /* ── Code entry ── */
@@ -1313,7 +1322,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.7</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.8</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1601,8 +1610,26 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
 </div>
 
 <!-- ══════════ OPERATOR MENU ══════════ -->
+<div class="panel-view" id="disablesView">
+  <button class="panel-back" id="disBack">‹ Back</button>
+  <div class="dis-head">
+    <h3>Disables &amp; maintenance</h3>
+    <p class="note" style="margin:4px 0 0">Control what dev users see. Reasons are shown to them.</p>
+  </div>
+  <div class="dis-card">
+    <div class="dis-title">Maintenance banner</div>
+    <div class="dis-status" id="opMaintStatus">Checking…</div>
+    <div class="dis-controls">
+      <input type="text" id="opMaintReason" maxlength="160" placeholder="Reason (optional)" class="dis-input">
+      <button class="btn-sm" id="opMaintToggle">—</button>
+    </div>
+  </div>
+  <div id="opDisableList"></div>
+</div>
+
 <div class="panel-view" id="opView">
   <button class="panel-back" id="opBack">‹ Back</button>
+  <button class="home-btn" id="btnDisables" style="width:100%;margin:0 0 14px"><span>Disables &amp; maintenance</span><span class="home-btn-arrow">›</span></button>
 
   <!-- Op code gate -->
   <div id="opGate">
@@ -1829,19 +1856,6 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
         <span class="op-group-arrow" id="opGrpArr-access">▶</span>
       </div>
       <div class="op-group-body" id="opGrpBody-access">
-
-        <!-- Maintenance & disables -->
-        <section>
-          <div class="sec-head"><h3>Maintenance &amp; disables</h3><p class="note" style="margin:4px 0 0">Show a maintenance banner on the dev panel, or disable a dev section with a reason.</p></div>
-          <div class="sec-body">
-            <div class="row">
-              <span class="label" id="opMaintStatus">Maintenance banner: checking…</span>
-              <button class="btn-sm" id="opMaintToggle">—</button>
-            </div>
-            <input type="text" id="opMaintReason" maxlength="160" placeholder="Maintenance reason (optional)…" style="width:100%;margin:6px 0 12px">
-            <div id="opDisableList"></div>
-          </div>
-        </section>
 
         <!-- Panel lock -->
         <section>
@@ -2507,7 +2521,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.7';
+var SC6_VERSION='2.9.8';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -3501,7 +3515,7 @@ function logOpAccess(which){
 function show(id){
   var home=document.getElementById('home');
   home.style.display='none';
-  ['devView','opView'].forEach(function(v){document.getElementById(v).classList.remove('open')});
+  ['devView','opView','disablesView'].forEach(function(v){document.getElementById(v).classList.remove('open')});
   if(id){document.getElementById(id).classList.add('open');}
   else{home.style.display='flex';home.style.animation='none';home.offsetHeight;home.style.animation='';if(typeof eResize==='function')eResize();}
 }
@@ -5067,14 +5081,14 @@ document.getElementById('opToggleLock').addEventListener('click',function(){
   });
 });
 
-// ── Maintenance banner & section disables ──
+// ── Disables & maintenance panel ──
 var DISABLE_KEYS=[['workspace','Workspace'],['message','Message operator'],['converter','Link converter'],['qr','QR creator'],['trapLinks','Error links']];
 var DEV_DIS_TITLES={'Workspace':'workspace','Message operator':'message','Link converter':'converter','QR creator':'qr','Error links':'trapLinks'};
+function setDisStatus(el,text,tone){el.textContent=text;el.className='dis-status'+(tone?' '+tone:'');}
 function refreshOpMaint(){
   fetch(fbUrl('_sc6/maintenance')).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(m){
     var on=!!(m&&m.on);
-    document.getElementById('opMaintStatus').textContent='Maintenance banner: '+(on?'On'+(m.reason?' — "'+m.reason+'"':''):'Off');
-    document.getElementById('opMaintStatus').style.color=on?'#f5c800':'';
+    setDisStatus(document.getElementById('opMaintStatus'),on?'On'+(m.reason?': '+m.reason:''):'Off',on?'on-warn':'');
     document.getElementById('opMaintToggle').textContent=on?'Turn off':'Turn on';
   });
 }
@@ -5094,16 +5108,16 @@ function buildDisableRows(){
   var list=document.getElementById('opDisableList');
   list.innerHTML='';
   DISABLE_KEYS.forEach(function(k){
-    var row=document.createElement('div');
-    row.className='row';
-    row.style.cssText='flex-wrap:wrap;gap:6px;margin-bottom:8px';
-    var name=document.createElement('span');name.className='label';name.style.minWidth='110px';name.textContent=k[1];
-    var st=document.createElement('span');st.className='label';st.id='opDis_st_'+k[0];st.style.flex='1';st.textContent='checking…';
-    var inp=document.createElement('input');inp.type='text';inp.maxLength=160;inp.placeholder='Reason (optional)';inp.id='opDis_in_'+k[0];inp.style.cssText='flex:1 1 140px;font-size:.7rem;padding:4px 7px';
+    var card=document.createElement('div');card.className='dis-card';
+    var title=document.createElement('div');title.className='dis-title';title.textContent='Disable: '+k[1];
+    var st=document.createElement('div');st.className='dis-status';st.id='opDis_st_'+k[0];st.textContent='Checking…';
+    var ctl=document.createElement('div');ctl.className='dis-controls';
+    var inp=document.createElement('input');inp.type='text';inp.maxLength=160;inp.placeholder='Reason (optional)';inp.id='opDis_in_'+k[0];inp.className='dis-input';
     var btn=document.createElement('button');btn.className='btn-sm';btn.id='opDis_btn_'+k[0];btn.textContent='—';
     btn.addEventListener('click',function(){toggleDisable(k[0],k[1]);});
-    row.appendChild(name);row.appendChild(st);row.appendChild(inp);row.appendChild(btn);
-    list.appendChild(row);
+    ctl.appendChild(inp);ctl.appendChild(btn);
+    card.appendChild(title);card.appendChild(st);card.appendChild(ctl);
+    list.appendChild(card);
   });
 }
 function refreshDisables(){
@@ -5112,8 +5126,7 @@ function refreshDisables(){
       var on=!!d;
       var st=document.getElementById('opDis_st_'+k[0]);
       if(!st)return;
-      st.textContent=(on?'Disabled':'Enabled')+(on&&d.reason?' — "'+d.reason+'"':'');
-      st.style.color=on?'#ff6b6b':'';
+      setDisStatus(st,on?'Disabled'+(d.reason?': '+d.reason:''):'Enabled',on?'on-danger':'');
       document.getElementById('opDis_btn_'+k[0]).textContent=on?'Enable':'Disable';
     });
   });
@@ -5130,7 +5143,10 @@ function toggleDisable(key,label){
     }).catch(function(e){alert('Failed: '+e.message);});
   });
 }
-buildDisableRows();refreshOpMaint();refreshDisables();setInterval(function(){refreshOpMaint();refreshDisables();},30000);
+document.getElementById('btnDisables').addEventListener('click',function(){show('disablesView');});
+document.getElementById('disBack').addEventListener('click',function(){show('opView');});
+buildDisableRows();refreshOpMaint();refreshDisables();
+setInterval(function(){refreshOpMaint();refreshDisables();},30000);
 
 // ── Dev side: maintenance banner and grayed-out disabled sections ──
 function applyDevControls(){
