@@ -1313,7 +1313,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.6</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.7</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1346,6 +1346,10 @@ document.addEventListener('DOMContentLoaded',function(){
 <!-- ══════════ DEV PANEL ══════════ -->
 <div class="panel-view" id="devView">
   <button class="panel-back" id="devBack">‹ Back</button>
+  <div id="devMaintBanner" style="display:none;margin-bottom:12px;background:rgba(245,200,0,.1);border:1px solid rgba(245,200,0,.35);border-radius:10px;padding:12px 14px;text-align:center">
+    <div style="font-size:.6rem;font-weight:700;letter-spacing:.12em;color:#f5c800;opacity:.8;margin-bottom:4px">MAINTENANCE</div>
+    <p style="font-size:.82rem;color:#f5c800;font-weight:600;line-height:1.5;margin:0" id="devMaintText"></p>
+  </div>
 
   <!-- Code gate -->
   <div id="devGate">
@@ -1825,6 +1829,19 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
         <span class="op-group-arrow" id="opGrpArr-access">▶</span>
       </div>
       <div class="op-group-body" id="opGrpBody-access">
+
+        <!-- Maintenance & disables -->
+        <section>
+          <div class="sec-head"><h3>Maintenance &amp; disables</h3><p class="note" style="margin:4px 0 0">Show a maintenance banner on the dev panel, or disable a dev section with a reason.</p></div>
+          <div class="sec-body">
+            <div class="row">
+              <span class="label" id="opMaintStatus">Maintenance banner: checking…</span>
+              <button class="btn-sm" id="opMaintToggle">—</button>
+            </div>
+            <input type="text" id="opMaintReason" maxlength="160" placeholder="Maintenance reason (optional)…" style="width:100%;margin:6px 0 12px">
+            <div id="opDisableList"></div>
+          </div>
+        </section>
 
         <!-- Panel lock -->
         <section>
@@ -2490,7 +2507,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.6';
+var SC6_VERSION='2.9.7';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -5049,6 +5066,111 @@ document.getElementById('opToggleLock').addEventListener('click',function(){
     }
   });
 });
+
+// ── Maintenance banner & section disables ──
+var DISABLE_KEYS=[['workspace','Workspace'],['message','Message operator'],['converter','Link converter'],['qr','QR creator'],['trapLinks','Error links']];
+var DEV_DIS_TITLES={'Workspace':'workspace','Message operator':'message','Link converter':'converter','QR creator':'qr','Error links':'trapLinks'};
+function refreshOpMaint(){
+  fetch(fbUrl('_sc6/maintenance')).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(m){
+    var on=!!(m&&m.on);
+    document.getElementById('opMaintStatus').textContent='Maintenance banner: '+(on?'On'+(m.reason?' — "'+m.reason+'"':''):'Off');
+    document.getElementById('opMaintStatus').style.color=on?'#f5c800':'';
+    document.getElementById('opMaintToggle').textContent=on?'Turn off':'Turn on';
+  });
+}
+document.getElementById('opMaintToggle').addEventListener('click',function(){
+  fetch(fbUrl('_sc6/maintenance')).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(m){
+    var on=!!(m&&m.on);
+    var reason=(document.getElementById('opMaintReason').value||'').trim().slice(0,160);
+    var payload=on?{on:false,reason:'',at:new Date().toISOString()}:{on:true,reason:reason,at:new Date().toISOString()};
+    syncFetch(fbUrl('_sc6/maintenance'),{method:'PUT',body:JSON.stringify(payload)}).then(function(){
+      exLog(on?'Maintenance banner off':'Maintenance banner on',reason?'Reason: '+reason:'','operator',true);
+      document.getElementById('opMaintReason').value='';
+      refreshOpMaint();
+    }).catch(function(e){alert('Failed: '+e.message);});
+  });
+});
+function buildDisableRows(){
+  var list=document.getElementById('opDisableList');
+  list.innerHTML='';
+  DISABLE_KEYS.forEach(function(k){
+    var row=document.createElement('div');
+    row.className='row';
+    row.style.cssText='flex-wrap:wrap;gap:6px;margin-bottom:8px';
+    var name=document.createElement('span');name.className='label';name.style.minWidth='110px';name.textContent=k[1];
+    var st=document.createElement('span');st.className='label';st.id='opDis_st_'+k[0];st.style.flex='1';st.textContent='checking…';
+    var inp=document.createElement('input');inp.type='text';inp.maxLength=160;inp.placeholder='Reason (optional)';inp.id='opDis_in_'+k[0];inp.style.cssText='flex:1 1 140px;font-size:.7rem;padding:4px 7px';
+    var btn=document.createElement('button');btn.className='btn-sm';btn.id='opDis_btn_'+k[0];btn.textContent='—';
+    btn.addEventListener('click',function(){toggleDisable(k[0],k[1]);});
+    row.appendChild(name);row.appendChild(st);row.appendChild(inp);row.appendChild(btn);
+    list.appendChild(row);
+  });
+}
+function refreshDisables(){
+  DISABLE_KEYS.forEach(function(k){
+    fetch(fbUrl('_sc6/disabled/'+k[0])).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
+      var on=!!d;
+      var st=document.getElementById('opDis_st_'+k[0]);
+      if(!st)return;
+      st.textContent=(on?'Disabled':'Enabled')+(on&&d.reason?' — "'+d.reason+'"':'');
+      st.style.color=on?'#ff6b6b':'';
+      document.getElementById('opDis_btn_'+k[0]).textContent=on?'Enable':'Disable';
+    });
+  });
+}
+function toggleDisable(key,label){
+  fetch(fbUrl('_sc6/disabled/'+key)).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
+    var on=!!d;
+    var reason=(document.getElementById('opDis_in_'+key).value||'').trim().slice(0,160);
+    var payload=on?null:{reason:reason,at:new Date().toISOString()};
+    syncFetch(fbUrl('_sc6/disabled/'+key),{method:'PUT',body:JSON.stringify(payload)}).then(function(){
+      exLog((on?'Enabled ':'Disabled ')+label,reason?'Reason: '+reason:'','operator',true);
+      document.getElementById('opDis_in_'+key).value='';
+      refreshDisables();
+    }).catch(function(e){alert('Failed: '+e.message);});
+  });
+}
+buildDisableRows();refreshOpMaint();refreshDisables();setInterval(function(){refreshOpMaint();refreshDisables();},30000);
+
+// ── Dev side: maintenance banner and grayed-out disabled sections ──
+function applyDevControls(){
+  fetch(fbUrl('_sc6/maintenance')).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(m){
+    var bar=document.getElementById('devMaintBanner');
+    if(!bar)return;
+    if(m&&m.on){
+      bar.style.display='block';
+      document.getElementById('devMaintText').textContent=m.reason?m.reason:'Maintenance in progress.';
+    } else {
+      bar.style.display='none';
+    }
+  });
+  document.querySelectorAll('#devView section').forEach(function(sec){
+    var h=sec.querySelector('.sec-head h3');
+    if(!h)return;
+    var key=DEV_DIS_TITLES[h.textContent.trim()];
+    if(!key)return;
+    fetch(fbUrl('_sc6/disabled/'+key)).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
+      var note=sec.querySelector('.dev-dis-note');
+      if(!d){
+        sec.style.opacity='';
+        sec.style.pointerEvents='';
+        if(note)note.style.display='none';
+        return;
+      }
+      sec.style.opacity='.4';
+      sec.style.pointerEvents='none';
+      if(!note){
+        note=document.createElement('div');
+        note.className='dev-dis-note';
+        note.style.cssText='pointer-events:auto;text-align:center;margin:0 0 8px;background:rgba(192,0,14,.12);border:1px solid rgba(192,0,14,.4);border-radius:8px;padding:8px 10px;font-size:.72rem;color:#ff6b6b;line-height:1.5';
+        sec.insertBefore(note,sec.firstChild);
+      }
+      note.style.display='block';
+      note.textContent='Disabled by operator'+(d.reason?' — reason: '+d.reason:'')+(d.at?' ('+new Date(d.at).toLocaleString()+')':'');
+    });
+  });
+}
+applyDevControls();setInterval(applyDevControls,30000);
 
 // ── Dev ↔ Op messaging ──
 function devMessagesUrl(){return fbUrl('_sc6/devMessages')}
