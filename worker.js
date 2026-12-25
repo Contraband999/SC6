@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.9.11
+// SC6 Redirect Tracker Worker — v2.9.12
 // Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.11';
+const SC6_VERSION = '2.9.12';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -753,6 +753,25 @@ ${twPlayer}
         }
       } catch(e) { /* override fetch failed — use CF geo as fallback */ }
     }
+
+    // ── Region/city fallback (Cloudflare's cf.region is only populated for a
+    //    subset of countries and is frequently blank — this fills the gap) ──
+    if (!locationPinned && ip !== '?' && (region === '?' || region === '' || city === '?' || city === '')) {
+      try {
+        const fbGeo = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, { signal: AbortSignal.timeout(2000) });
+        if (fbGeo.ok) {
+          const g = await fbGeo.json();
+          if (g && g.success !== false) {
+            if ((region === '?' || region === '') && g.region) region = g.region;
+            if ((city === '?' || city === '') && g.city) city = g.city;
+            if ((country === '?' || country === '') && g.country_code) country = g.country_code;
+            if ((lat === '?' || lat === '') && g.latitude) lat = String(g.latitude);
+            if ((lon === '?' || lon === '') && g.longitude) lon = String(g.longitude);
+          }
+        }
+      } catch(e) { /* fallback geo lookup failed — keep whatever CF/overrides gave us */ }
+    }
+
     const ua        = request.headers.get('User-Agent') || '?';
     const lang      = (request.headers.get('Accept-Language') || '?').split(',')[0];
     const referer   = request.headers.get('Referer') || '?';
