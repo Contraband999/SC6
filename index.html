@@ -1322,7 +1322,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.14</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.15</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1383,7 +1383,7 @@ document.addEventListener('DOMContentLoaded',function(){
     <div id="devLockedBanner" style="display:none;margin-bottom:12px;background:rgba(192,0,14,.1);border:1px solid rgba(192,0,14,.35);border-radius:12px;padding:18px 16px;text-align:center">
       <div style="color:#ff4444;margin-bottom:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
       <div style="font-size:.88rem;font-weight:700;color:#ff6b6b;margin-bottom:4px">Dev Panel Disabled</div>
-      <div style="font-size:.72rem;color:rgba(255,107,107,.7)">Under maintenance — check back later.</div>
+      <div style="font-size:.72rem;color:rgba(255,107,107,.7)">This applies to everyone, not just you — probably for updates or an issue. Check back later.</div>
     </div>
     <!-- Operator announcement (shown before login if set) -->
     <div id="devAnnouncementBanner" style="display:none;margin:0 0 10px;background:rgba(245,200,0,.1);border:1px solid rgba(245,200,0,.35);border-radius:10px;padding:11px 14px">
@@ -2563,7 +2563,8 @@ function renderLockBanner(banner,info,onExpire){
   var lockIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   banner.innerHTML='<div style="color:#ff4444;margin-bottom:6px">'+lockIcon+'</div>'
     +'<div style="font-size:1rem;font-weight:800;color:#ff4444;margin-bottom:6px">Panel locked by operator.</div>'
-    +'<div style="font-size:.78rem;color:#aaa;line-height:1.5">Contact the operator if you need access.</div>'
+    +'<div style="font-size:.78rem;color:#aaa;line-height:1.5">This applies to every dev — it\'s not just you. It\'s probably locked to roll out updates or deal with an issue.</div>'
+    +'<div style="font-size:.74rem;color:#888;line-height:1.5;margin-top:4px">Contact the operator if you need access.</div>'
     +(info.reason?('<div style="font-size:.78rem;color:#ccc;margin-top:8px;padding:8px 10px;background:rgba(255,255,255,.05);border-radius:6px;text-align:left"><span style="color:#ff6b6b;font-weight:600">Operator reason: </span>'+info.reason+'</div>'):'')
     +(info.until?'<div id="devLockCountdown" style="font-size:.78rem;color:#ffb347;font-weight:700;margin-top:10px"></div>':'')
     +'<button class="btn-sm" onclick="location.reload()" style="margin-top:12px;font-size:.72rem;width:100%;padding:7px">← Back to login</button>';
@@ -2599,7 +2600,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.14';
+var SC6_VERSION='2.9.15';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){

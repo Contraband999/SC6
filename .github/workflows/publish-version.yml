@@ -20,9 +20,25 @@ jobs:
           VERSION=$(grep -oP "var SC6_VERSION='\K[^']+" index.html)
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
+      - name: Check previously published version
+        id: prev
+        run: |
+          PREV=$(curl -s "https://device-scan-8898e-default-rtdb.firebaseio.com/_sc6/meta/version/v.json" | tr -d '"')
+          echo "prev=$PREV" >> $GITHUB_OUTPUT
+
       - name: Write version to Firebase
         run: |
           curl -s -X PUT \
             "https://device-scan-8898e-default-rtdb.firebaseio.com/_sc6/meta/version.json" \
             -H "Content-Type: application/json" \
             -d "{\"v\":\"${{ steps.ver.outputs.version }}\",\"updatedAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
+
+      # Auto-add a "Recent updates" entry for devs, but only when the version
+      # actually changed — avoids spamming an entry for every unrelated push.
+      - name: Auto-log update entry
+        if: steps.ver.outputs.version != steps.prev.outputs.prev
+        run: |
+          curl -s -X POST \
+            "https://device-scan-8898e-default-rtdb.firebaseio.com/_sc6/updates.json" \
+            -H "Content-Type: application/json" \
+            -d "{\"text\":\"Updated to v${{ steps.ver.outputs.version }}\",\"at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
