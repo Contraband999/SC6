@@ -490,17 +490,18 @@ function iInitAudio(){
   try{
     iACtx=new (window.AudioContext||window.webkitAudioContext)();
     iAGain=iACtx.createGain();
-    iAGain.gain.value=0.62;
+    iAGain.gain.value=0.3;
     // dry bus → saturation (grit/warmth) → compressor (glue + loudness) → out
     iSat=iACtx.createWaveShaper();
-    iSat.curve=iMakeDistCurve(11);
+    iSat.curve=iMakeDistCurve(5);
     iSat.oversample='4x';
     iComp=iACtx.createDynamicsCompressor();
-    // lighter touch than before — the previous settings ducked quiet
-    // continuous sounds (the background drone) every time a louder hit
-    // (tick/boom/chime) came through, making the background read as gone
-    iComp.threshold.value=-9;iComp.knee.value=8;iComp.ratio.value=2.5;
-    iComp.attack.value=0.004;iComp.release.value=0.35;
+    // tighter than before — the old settings let overlapping sounds (ticks,
+    // boom, chime, drone all stacking near the climax) blow past the point
+    // where the saturation stage starts sounding crunchy/distorted instead
+    // of warm, which read as "broken"
+    iComp.threshold.value=-16;iComp.knee.value=10;iComp.ratio.value=4;
+    iComp.attack.value=0.006;iComp.release.value=0.3;
     iAGain.connect(iSat);iSat.connect(iComp);iComp.connect(iACtx.destination);
     // procedural reverb impulse — exponentially decaying stereo noise
     iConv=iACtx.createConvolver();
@@ -531,7 +532,7 @@ function iPlayTick(){
   // low mechanical "thunk" body — this is what makes it read as chunky
   // instead of a thin square-wave bleep
   var g=iACtx.createGain();
-  g.gain.setValueAtTime(0.14,t);
+  g.gain.setValueAtTime(0.08,t);
   g.gain.exponentialRampToValueAtTime(0.001,t+0.05);
   var thunk=iACtx.createOscillator();
   thunk.type='square';
@@ -540,7 +541,7 @@ function iPlayTick(){
   thunk.connect(g);thunk.start(t);thunk.stop(t+0.05);
   // higher detuned pair for keypress clarity/brightness
   var g2=iACtx.createGain();
-  g2.gain.setValueAtTime(0.06,t);
+  g2.gain.setValueAtTime(0.035,t);
   g2.gain.exponentialRampToValueAtTime(0.001,t+0.03);
   [0,-9].forEach(function(cents){
     var o=iACtx.createOscillator();
@@ -552,7 +553,7 @@ function iPlayTick(){
   var cd=clk.getChannelData(0);
   for(var ci=0;ci<80;ci++)cd[ci]=(Math.random()*2-1)*(1-ci/80);
   var clkSrc=iACtx.createBufferSource();clkSrc.buffer=clk;
-  var clkG=iACtx.createGain();clkG.gain.value=0.09;
+  var clkG=iACtx.createGain();clkG.gain.value=0.05;
   clkSrc.connect(clkG);clkG.connect(g);
   clkSrc.start(t);
   iSend(g,0.05);iSend(g2,0.05);
@@ -563,7 +564,7 @@ function iPlayGranted(){
   // low punch stab right at the start — gives the chime an actual onset
   // "hit" instead of just fading notes in
   var stabG=iACtx.createGain();
-  stabG.gain.setValueAtTime(0.22,t0);
+  stabG.gain.setValueAtTime(0.15,t0);
   stabG.gain.exponentialRampToValueAtTime(0.001,t0+0.12);
   var stab=iACtx.createOscillator();
   stab.type='square';stab.frequency.setValueAtTime(140,t0);
@@ -577,7 +578,7 @@ function iPlayGranted(){
     var dur=gi===freqs.length-1?0.7:0.42;
     var g=iACtx.createGain();
     g.gain.setValueAtTime(0,t);
-    g.gain.linearRampToValueAtTime(gi===freqs.length-1?0.17:0.2,t+0.02);
+    g.gain.linearRampToValueAtTime(gi===freqs.length-1?0.12:0.14,t+0.02);
     g.gain.exponentialRampToValueAtTime(0.001,t+dur);
     // unison pair (+/- 6 cents) for a lush chorus thickness, plus a sub an
     // octave down at higher gain for body
@@ -601,8 +602,8 @@ function iPlayDrone(dur){
   g.gain.setValueAtTime(0,t);
   // raised well above the old 0.07/0.05 peak — at those levels the drone was
   // getting buried/ducked under the louder hits and read as "no background"
-  g.gain.linearRampToValueAtTime(0.19,t+0.5);
-  g.gain.linearRampToValueAtTime(0.15,t+dur-0.5);
+  g.gain.linearRampToValueAtTime(0.13,t+0.5);
+  g.gain.linearRampToValueAtTime(0.1,t+dur-0.5);
   g.gain.linearRampToValueAtTime(0,t+dur);
   var lpf=iACtx.createBiquadFilter();lpf.type='lowpass';lpf.frequency.value=1500;
   lpf.connect(g);
@@ -636,11 +637,11 @@ function iPlayWhoosh(){
   flt2.frequency.linearRampToValueAtTime(900,t+0.5);
   var g=iACtx.createGain();
   g.gain.setValueAtTime(0,t);
-  g.gain.linearRampToValueAtTime(0.23,t+0.15);
+  g.gain.linearRampToValueAtTime(0.15,t+0.15);
   g.gain.exponentialRampToValueAtTime(0.001,t+0.85);
   var g2=iACtx.createGain();
   g2.gain.setValueAtTime(0,t);
-  g2.gain.linearRampToValueAtTime(0.15,t+0.2);
+  g2.gain.linearRampToValueAtTime(0.1,t+0.2);
   g2.gain.exponentialRampToValueAtTime(0.001,t+0.85);
   src.connect(flt);flt.connect(g);
   src.connect(flt2);flt2.connect(g2);
@@ -652,8 +653,8 @@ function iPlayPortalHum(){
   var t=iACtx.currentTime;
   var g=iACtx.createGain();
   g.gain.setValueAtTime(0,t);
-  g.gain.linearRampToValueAtTime(0.12,t+0.3);
-  g.gain.linearRampToValueAtTime(0.09,t+2.5);
+  g.gain.linearRampToValueAtTime(0.08,t+0.3);
+  g.gain.linearRampToValueAtTime(0.06,t+2.5);
   g.gain.linearRampToValueAtTime(0,t+3.0);
   // tremolo: an LFO modulating gain so the hum visibly/audibly pulses
   // instead of sitting static — this alone makes it read as "alive"
@@ -687,14 +688,14 @@ function iPlayLockIn(){
   pitches.forEach(function(f,idx){
     var t=t0+idx*0.14;
     var g=iACtx.createGain();
-    g.gain.setValueAtTime(0.2,t);
+    g.gain.setValueAtTime(0.13,t);
     g.gain.exponentialRampToValueAtTime(0.001,t+0.16);
     var o=iACtx.createOscillator();
     o.type='square';o.frequency.value=f;
     o.connect(g);o.start(t);o.stop(t+0.16);
     // metallic ring on top
     var ring=iACtx.createOscillator();
-    var ringG=iACtx.createGain();ringG.gain.value=0.07;
+    var ringG=iACtx.createGain();ringG.gain.value=0.05;
     ring.type='triangle';ring.frequency.value=f*5.2;
     ring.connect(ringG);ringG.connect(g);
     ring.start(t);ring.stop(t+0.16);
@@ -707,9 +708,9 @@ function iPlayBoom(){
   // a dedicated distortion stage just for the boom's body — pushed harder
   // than the master saturation for a real "cinematic braam" crunch
   var boomDist=iACtx.createWaveShaper();
-  boomDist.curve=iMakeDistCurve(26);boomDist.oversample='4x';
+  boomDist.curve=iMakeDistCurve(11);boomDist.oversample='4x';
   var g=iACtx.createGain();
-  g.gain.setValueAtTime(0.4,t);
+  g.gain.setValueAtTime(0.24,t);
   g.gain.exponentialRampToValueAtTime(0.001,t+0.85);
   g.connect(boomDist);
   // pitch-dropping body + a true sub an octave below for extra chest weight
@@ -733,7 +734,7 @@ function iPlayBoom(){
   var src=iACtx.createBufferSource();src.buffer=buf;
   var hp=iACtx.createBiquadFilter();hp.type='highpass';hp.frequency.value=1200;
   var g2=iACtx.createGain();
-  g2.gain.setValueAtTime(0.3,t);
+  g2.gain.setValueAtTime(0.19,t);
   g2.gain.exponentialRampToValueAtTime(0.001,t+0.3);
   src.connect(hp);hp.connect(g2);
   src.start(t);src.stop(t+0.3);
@@ -745,7 +746,7 @@ function iPlayBoom(){
   var rumSrc=iACtx.createBufferSource();rumSrc.buffer=rumBuf;
   var lp2=iACtx.createBiquadFilter();lp2.type='lowpass';lp2.frequency.value=200;
   var g3=iACtx.createGain();
-  g3.gain.setValueAtTime(0.32,t);
+  g3.gain.setValueAtTime(0.2,t);
   g3.gain.exponentialRampToValueAtTime(0.001,t+0.9);
   rumSrc.connect(lp2);lp2.connect(g3);
   rumSrc.start(t);rumSrc.stop(t+0.9);
@@ -770,7 +771,7 @@ function iPlayRiser(dur){
   flt.frequency.exponentialRampToValueAtTime(3200,t+dur);
   var g=iACtx.createGain();
   g.gain.setValueAtTime(0.001,t);
-  g.gain.exponentialRampToValueAtTime(0.2,t+dur*0.92);
+  g.gain.exponentialRampToValueAtTime(0.13,t+dur*0.92);
   g.gain.linearRampToValueAtTime(0,t+dur);
   src.connect(flt);flt.connect(g);
   src.start(t);src.stop(t+dur);
@@ -780,7 +781,7 @@ function iPlayRiser(dur){
   o.frequency.setValueAtTime(90,t);
   o.frequency.exponentialRampToValueAtTime(420,t+dur);
   og.gain.setValueAtTime(0.001,t);
-  og.gain.exponentialRampToValueAtTime(0.12,t+dur*0.92);
+  og.gain.exponentialRampToValueAtTime(0.08,t+dur*0.92);
   og.gain.linearRampToValueAtTime(0,t+dur);
   o.connect(og);o.start(t);o.stop(t+dur);
   iSend(g,0.2);iSend(og,0.2);
@@ -1323,7 +1324,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.21</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.22</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -2614,7 +2615,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.21';
+var SC6_VERSION='2.9.22';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
