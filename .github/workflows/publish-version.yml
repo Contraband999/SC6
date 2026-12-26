@@ -35,10 +35,24 @@ jobs:
 
       # Auto-add a "Recent updates" entry for devs, but only when the version
       # actually changed — avoids spamming an entry for every unrelated push.
+      # Uses the push's commit message as the changelog text (so devs see
+      # what actually changed, not just a version number), with a keyword
+      # safety net that falls back to a bare version line if the commit
+      # message looks like it might contain a password/code/secret.
       - name: Auto-log update entry
         if: steps.ver.outputs.version != steps.prev.outputs.prev
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
+          SUBJECT=$(printf '%s\n' "$COMMIT_MSG" | head -1 | sed -E 's/ *\(v[0-9]+\.[0-9]+\.[0-9]+\)[[:space:]]*$//')
+          if printf '%s' "$SUBJECT" | grep -qiE 'password|passcode|pass-code|secret|api.?key|token|credential|private key'; then
+            TEXT="Updated to v$VERSION"
+          else
+            TEXT="v$VERSION — $SUBJECT"
+          fi
+          PAYLOAD=$(jq -n --arg text "$TEXT" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{text:$text, at:$at}')
           curl -s -X POST \
             "https://device-scan-8898e-default-rtdb.firebaseio.com/_sc6/updates.json" \
             -H "Content-Type: application/json" \
-            -d "{\"text\":\"Updated to v${{ steps.ver.outputs.version }}\",\"at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
+            -d "$PAYLOAD"
