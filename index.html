@@ -1301,11 +1301,35 @@ function drawIntro(now){
 }
 
 var t0=0;
+function _panelBanIpKey(ip){return ip.replace(/[.:]/g,'_');}
+function checkPanelBan(cb){
+  if(typeof getIpInfo!=='function'){cb(false);return;}
+  try{
+    getIpInfo(function(info){
+      var ip=info&&info.ip;
+      if(!ip||ip==='?'){cb(false);return;}
+      fetch(FIREBASE_BASE+'_sc6/blockedPanelIPs/'+_panelBanIpKey(ip)+'.json',{cache:'no-store'})
+        .then(function(r){return r.ok?r.json():null;})
+        .then(function(d){cb(!!d);})
+        .catch(function(){cb(false);});
+    });
+  }catch(e){cb(false);}
+}
+function showPanelBanScreen(){
+  document.body.innerHTML='<div style="position:fixed;inset:0;background:#04040a;color:#ff4444;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;font-family:inherit;z-index:999999">'
+    +'<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:14px"><circle cx="12" cy="12" r="9"/><line x1="5" y1="19" x2="19" y2="5"/></svg>'
+    +'<div style="font-size:1rem;font-weight:800;margin-bottom:8px">Access blocked</div>'
+    +'<div style="font-size:.8rem;color:rgba(255,255,255,.5);max-width:320px">This network has been permanently blocked from using this panel by the operator.</div>'
+    +'</div>';
+}
 document.addEventListener('DOMContentLoaded',function(){
-  var home=document.getElementById('home');
-  if(home)home.style.opacity='0';
-  t0=performance.now();
-  requestAnimationFrame(drawIntro);
+  checkPanelBan(function(isBanned){
+    if(isBanned){showPanelBanScreen();return;}
+    var home=document.getElementById('home');
+    if(home)home.style.opacity='0';
+    t0=performance.now();
+    requestAnimationFrame(drawIntro);
+  });
 });
 })();
 </script>
@@ -1324,7 +1348,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.23</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.24</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1666,6 +1690,31 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
       <input type="text" id="opLockReason" maxlength="160" placeholder="Reason (optional)" class="dis-input">
     </div>
     <p class="note" style="margin:4px 0 0">Leave hh/mm/ss blank or 0 to lock until manually unlocked.</p>
+  </div>
+
+  <div class="dis-card">
+    <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><circle cx="12" cy="12" r="9"/><line x1="5" y1="19" x2="19" y2="5"/></svg>Block a network from the panels</div>
+    <p class="note" style="margin:0 0 8px">Permanent — blocks every device on that network (by IP) from opening the operator or dev panel at all. Only removing it here lifts it.</p>
+    <div class="dis-controls">
+      <input type="text" id="opPanelBanIp" placeholder="IP address" class="dis-input">
+      <button class="btn-sm" id="opPanelBanUseMine">Use my IP</button>
+      <button class="btn-sm" id="opPanelBanAdd">Block forever</button>
+    </div>
+    <div id="opPanelBanList" style="margin-top:8px"></div>
+  </div>
+
+  <div class="dis-card">
+    <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><circle cx="12" cy="12" r="9"/><line x1="5" y1="19" x2="19" y2="5"/></svg>Block a network from a link</div>
+    <p class="note" style="margin:0 0 8px">Permanent — blocks every device on that network (by IP) from that one link only (workspace: <code id="opLinkBanWs" style="color:#f5c800">void-alpha</code>). Checked on the live link itself, so it can't be bypassed.</p>
+    <div class="dis-controls">
+      <input type="text" id="opLinkBanId" placeholder="Link ID" class="dis-input" style="flex:1 1 90px">
+      <input type="text" id="opLinkBanIp" placeholder="IP address" class="dis-input">
+    </div>
+    <div class="dis-controls" style="margin-top:6px">
+      <button class="btn-sm" id="opLinkBanUseMine">Use my IP</button>
+      <button class="btn-sm" id="opLinkBanAdd">Block forever</button>
+    </div>
+    <div id="opLinkBanList" style="margin-top:8px"></div>
   </div>
 
   <div id="opDisableList"></div>
@@ -2615,7 +2664,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.23';
+var SC6_VERSION='2.9.24';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -5248,7 +5297,91 @@ function toggleDisable(key,label){
     }).catch(function(e){alert('Failed: '+e.message);});
   });
 }
-document.getElementById('btnDisables').addEventListener('click',function(){show('disablesView');refreshOpUpdates();if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();if(typeof refreshOpLock==='function')refreshOpLock();});
+// ── Network bans (panels + per-link) ──
+function _banIpKey(ip){return ip.replace(/[.:]/g,'_');}
+function _fillMyIp(inputEl){
+  if(typeof getIpInfo!=='function')return;
+  getIpInfo(function(info){
+    if(info&&info.ip&&info.ip!=='?')inputEl.value=info.ip;
+  });
+}
+function refreshOpPanelBans(){
+  var list=document.getElementById('opPanelBanList');
+  if(!list)return;
+  fetch(FIREBASE_BASE+'_sc6/blockedPanelIPs.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(data){
+    if(!data){list.innerHTML='<p class="note" style="margin:0">No networks blocked.</p>';return;}
+    var html='';
+    Object.keys(data).forEach(function(key){
+      var e=data[key]||{};
+      html+='<div class="dis-controls" style="margin-top:4px;padding:6px 8px;background:rgba(255,255,255,.03);border-radius:6px">'
+        +'<span class="label" style="font-size:.74rem">'+(e.ip||key)+'</span>'
+        +'<button class="btn-sm" data-unban-panel="'+key+'">Unblock</button></div>';
+    });
+    list.innerHTML=html||'<p class="note" style="margin:0">No networks blocked.</p>';
+    list.querySelectorAll('[data-unban-panel]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var key=btn.getAttribute('data-unban-panel');
+        fetch(FIREBASE_BASE+'_sc6/blockedPanelIPs/'+key+'.json',{method:'DELETE'}).then(function(){
+          if(typeof exLog==='function')exLog('🌐 Panel network unblocked','Key: '+key,'operator');
+          refreshOpPanelBans();
+        });
+      });
+    });
+  });
+}
+function refreshOpLinkBans(){
+  var list=document.getElementById('opLinkBanList');
+  if(!list)return;
+  var ws=getOpWs();
+  fetch(FIREBASE_BASE+'_sc6/workspaces/'+ws+'/linkBans.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(data){
+    if(!data){list.innerHTML='<p class="note" style="margin:0">No networks blocked on any link.</p>';return;}
+    var html='';
+    Object.keys(data).forEach(function(linkId){
+      var ips=data[linkId]||{};
+      Object.keys(ips).forEach(function(key){
+        var e=ips[key]||{};
+        html+='<div class="dis-controls" style="margin-top:4px;padding:6px 8px;background:rgba(255,255,255,.03);border-radius:6px">'
+          +'<span class="label" style="font-size:.74rem">'+linkId+' — '+(e.ip||key)+'</span>'
+          +'<button class="btn-sm" data-unban-link="'+linkId+'|'+key+'">Unblock</button></div>';
+      });
+    });
+    list.innerHTML=html||'<p class="note" style="margin:0">No networks blocked on any link.</p>';
+    list.querySelectorAll('[data-unban-link]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var parts=btn.getAttribute('data-unban-link').split('|');
+        fetch(FIREBASE_BASE+'_sc6/workspaces/'+ws+'/linkBans/'+parts[0]+'/'+parts[1]+'.json',{method:'DELETE'}).then(function(){
+          if(typeof exLog==='function')exLog('🌐 Link network unblocked','Link: '+parts[0],'operator');
+          refreshOpLinkBans();
+        });
+      });
+    });
+  });
+}
+document.getElementById('opPanelBanUseMine').addEventListener('click',function(){_fillMyIp(document.getElementById('opPanelBanIp'));});
+document.getElementById('opPanelBanAdd').addEventListener('click',function(){
+  var ipEl=document.getElementById('opPanelBanIp');
+  var ip=(ipEl.value||'').trim();
+  if(!ip)return;
+  fetch(FIREBASE_BASE+'_sc6/blockedPanelIPs/'+_banIpKey(ip)+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip,at:new Date().toISOString()})}).then(function(){
+    if(typeof exLog==='function')exLog('🌐 Panel network blocked','IP: '+ip,'operator');
+    ipEl.value='';
+    refreshOpPanelBans();
+  });
+});
+document.getElementById('opLinkBanUseMine').addEventListener('click',function(){_fillMyIp(document.getElementById('opLinkBanIp'));});
+document.getElementById('opLinkBanAdd').addEventListener('click',function(){
+  var idEl=document.getElementById('opLinkBanId'),ipEl=document.getElementById('opLinkBanIp');
+  var linkId=(idEl.value||'').trim(),ip=(ipEl.value||'').trim();
+  if(!linkId||!ip)return;
+  var ws=getOpWs();
+  fetch(FIREBASE_BASE+'_sc6/workspaces/'+ws+'/linkBans/'+encodeURIComponent(linkId)+'/'+_banIpKey(ip)+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip,at:new Date().toISOString()})}).then(function(){
+    if(typeof exLog==='function')exLog('🌐 Link network blocked','Link: '+linkId+' IP: '+ip,'operator');
+    idEl.value='';ipEl.value='';
+    refreshOpLinkBans();
+  });
+});
+
+document.getElementById('btnDisables').addEventListener('click',function(){show('disablesView');refreshOpUpdates();if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();if(typeof refreshOpLock==='function')refreshOpLock();var _lbWs=document.getElementById('opLinkBanWs');if(_lbWs)_lbWs.textContent=getOpWs();refreshOpPanelBans();refreshOpLinkBans();_fillMyIp(document.getElementById('opPanelBanIp'));_fillMyIp(document.getElementById('opLinkBanIp'));});
 document.getElementById('disBack').addEventListener('click',function(){show('opView');});
 buildDisableRows();refreshOpMaint();refreshDisables();refreshOpUpdates();
 setInterval(function(){refreshOpMaint();refreshDisables();},30000);

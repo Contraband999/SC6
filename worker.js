@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.9.23
+// SC6 Redirect Tracker Worker — v2.9.24
 // Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.23';
+const SC6_VERSION = '2.9.24';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -710,6 +710,23 @@ ${twPlayer}
     // Gather visitor info — geo from request.cf, rest from headers
     const cf        = request.cf || {};
     const ip        = request.headers.get('CF-Connecting-IP') || '?';
+
+    // ── Per-link network ban ──
+    // Operator can permanently block a network (keyed by its public IP) from
+    // ever using one specific link, from the Disables & maintenance panel.
+    // Checked server-side here so it can't be bypassed from the client —
+    // it stays blocked until the operator explicitly removes the ban.
+    if (ip !== '?') {
+      const ipKey = ip.replace(/[.:]/g, '_');
+      try {
+        const banRes = await fetch(`${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/linkBans/${encodeURIComponent(resolvedId)}/${ipKey}.json`);
+        const banned = banRes.ok ? await banRes.json() : null;
+        if (banned) {
+          return new Response('This link is no longer available on your network.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+        }
+      } catch (e) { /* ban lookup failing shouldn't break ordinary redirects */ }
+    }
+
     let   country   = cf.country || '?';
     let   city      = cf.city || '?';
     let   region    = cf.region || '?';
