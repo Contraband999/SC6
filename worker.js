@@ -1,9 +1,58 @@
-// SC6 Redirect Tracker Worker — v2.9.25
+// SC6 Redirect Tracker Worker — v2.9.26
 // Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.25';
+const SC6_VERSION = '2.9.26';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
+
+// ── Server-side email alerts ──
+// Same EmailJS project as the client-side alert system in index.html.
+// EmailJS public keys are meant to be used client-side, so duplicating the
+// public key, service id and template id here is not a secret leak — none
+// of them grant send access on their own. For this server-to-server call to
+// actually go through, the EmailJS account needs "Allow EmailJS API for
+// non-browser applications" enabled in its dashboard, since a Cloudflare
+// Worker has no browser Origin header and EmailJS blocks those by default.
+const EJS_PUBLIC = 'mUmPqMu2UV2nOSa4T';
+const EJS_SERVICE = 'service_f7xdfho';
+const EJS_TEMPLATE = 'template_me3wdpj';
+
+// Reads _sc6/globalAlerts and emails every rule subscribed to actionKey.
+// Runs via ctx.waitUntil so it never delays the redirect/403 response, and
+// a failure here (bad EmailJS config, Firebase hiccup, etc.) never breaks
+// the request it was triggered from.
+function fireServerAlert(actionKey, detail, ctx) {
+  const task = (async () => {
+    try {
+      const res = await fetch(`${FIREBASE}/_sc6/globalAlerts.json`);
+      if (!res.ok) return;
+      const d = await res.json();
+      if (!d || typeof d !== 'object') return;
+      const alerts = Array.isArray(d) ? d : Object.values(d);
+      const now = new Date().toLocaleString();
+      for (const a of alerts) {
+        if (!a || !a.email || !Array.isArray(a.actions)) continue;
+        if (a.paused === true) continue;
+        if (a.code) continue; // these alerts have no associated dev code — only blanket (any-user) rules fire
+        if (a.actions.indexOf(actionKey) < 0) continue;
+        const subject = 'SC6 Alert — ' + actionKey.replace(/_/g, ' ');
+        const message = '[' + actionKey.toUpperCase() + ']\n\n' + detail + '\n\nTime: ' + now;
+        await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            service_id: EJS_SERVICE,
+            template_id: EJS_TEMPLATE,
+            user_id: EJS_PUBLIC,
+            template_params: { to_email: a.email, subject, message },
+          }),
+        }).catch(() => {});
+      }
+    } catch (e) { /* alert failures shouldn't break the redirect */ }
+  })();
+  if (ctx && ctx.waitUntil) ctx.waitUntil(task);
+  return task;
+}
 
 // In-memory cache for vpnapi.io results — avoids burning quota on the same IP
 // within a single worker instance lifetime (a few minutes at most)
@@ -722,6 +771,11 @@ ${twPlayer}
         const banRes = await fetch(`${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/linkBans/${encodeURIComponent(resolvedId)}/${ipKey}.json`);
         const banned = banRes.ok ? await banRes.json() : null;
         if (banned) {
+          fireServerAlert(
+            'banned_ip_link_attempt',
+            '🚫 Banned network tried a blocked link — Link: ' + resolvedId + ' | WS: ' + ws + ' | IP: ' + ip + ' | ' + (cf.city || '?') + ', ' + (cf.country || '?') + ' | ISP: ' + (cf.asOrganization || '?'),
+            ctx
+          );
           return new Response('This link is no longer available on your network.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
         }
       } catch (e) { /* ban lookup failing shouldn't break ordinary redirects */ }
