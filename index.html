@@ -1348,7 +1348,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.24</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.25</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1692,31 +1692,6 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
     <p class="note" style="margin:4px 0 0">Leave hh/mm/ss blank or 0 to lock until manually unlocked.</p>
   </div>
 
-  <div class="dis-card">
-    <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><circle cx="12" cy="12" r="9"/><line x1="5" y1="19" x2="19" y2="5"/></svg>Block a network from the panels</div>
-    <p class="note" style="margin:0 0 8px">Permanent — blocks every device on that network (by IP) from opening the operator or dev panel at all. Only removing it here lifts it.</p>
-    <div class="dis-controls">
-      <input type="text" id="opPanelBanIp" placeholder="IP address" class="dis-input">
-      <button class="btn-sm" id="opPanelBanUseMine">Use my IP</button>
-      <button class="btn-sm" id="opPanelBanAdd">Block forever</button>
-    </div>
-    <div id="opPanelBanList" style="margin-top:8px"></div>
-  </div>
-
-  <div class="dis-card">
-    <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><circle cx="12" cy="12" r="9"/><line x1="5" y1="19" x2="19" y2="5"/></svg>Block a network from a link</div>
-    <p class="note" style="margin:0 0 8px">Permanent — blocks every device on that network (by IP) from that one link only (workspace: <code id="opLinkBanWs" style="color:#f5c800">void-alpha</code>). Checked on the live link itself, so it can't be bypassed.</p>
-    <div class="dis-controls">
-      <input type="text" id="opLinkBanId" placeholder="Link ID" class="dis-input" style="flex:1 1 90px">
-      <input type="text" id="opLinkBanIp" placeholder="IP address" class="dis-input">
-    </div>
-    <div class="dis-controls" style="margin-top:6px">
-      <button class="btn-sm" id="opLinkBanUseMine">Use my IP</button>
-      <button class="btn-sm" id="opLinkBanAdd">Block forever</button>
-    </div>
-    <div id="opLinkBanList" style="margin-top:8px"></div>
-  </div>
-
   <div id="opDisableList"></div>
 
   <div class="dis-card">
@@ -1741,7 +1716,41 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
     <div class="dis-controls" style="margin-top:8px">
       <input type="text" id="opUpdateNew" maxlength="200" placeholder="New update text…" class="dis-input">
       <button class="btn-sm" id="opUpdateAdd">Add</button>
+      <button class="btn-sm danger" id="opUpdateDeleteAll">Delete all</button>
     </div>
+  </div>
+</div>
+
+<!-- ══════════ NETWORK BANS ══════════ -->
+<div class="panel-view" id="networkBansView">
+  <button class="panel-back" id="networkBansBack">‹ Back</button>
+  <div class="dis-head">
+    <h3>Network bans</h3>
+    <p class="note" style="margin:4px 0 0">Permanently block a network (by IP) from the panels, or from one specific link. Stays blocked until you remove it here.</p>
+  </div>
+  <div class="dis-card">
+    <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><circle cx="12" cy="12" r="9"/><line x1="5" y1="19" x2="19" y2="5"/></svg>Block a network from the panels</div>
+    <p class="note" style="margin:0 0 8px">Permanent — blocks every device on that network (by IP) from opening the operator or dev panel at all. Only removing it here lifts it.</p>
+    <div class="dis-controls">
+      <input type="text" id="opPanelBanIp" placeholder="IP address" class="dis-input">
+      <button class="btn-sm" id="opPanelBanUseMine">Use my IP</button>
+      <button class="btn-sm" id="opPanelBanAdd">Block forever</button>
+    </div>
+    <div id="opPanelBanList" style="margin-top:8px"></div>
+  </div>
+
+  <div class="dis-card">
+    <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><circle cx="12" cy="12" r="9"/><line x1="5" y1="19" x2="19" y2="5"/></svg>Block a network from a link</div>
+    <p class="note" style="margin:0 0 8px">Permanent — blocks every device on that network (by IP) from that one link only (workspace: <code id="opLinkBanWs" style="color:#f5c800">void-alpha</code>). Checked on the live link itself, so it can't be bypassed.</p>
+    <div class="dis-controls">
+      <input type="text" id="opLinkBanId" placeholder="Link ID" class="dis-input" style="flex:1 1 90px">
+      <input type="text" id="opLinkBanIp" placeholder="IP address" class="dis-input">
+    </div>
+    <div class="dis-controls" style="margin-top:6px">
+      <button class="btn-sm" id="opLinkBanUseMine">Use my IP</button>
+      <button class="btn-sm" id="opLinkBanAdd">Block forever</button>
+    </div>
+    <div id="opLinkBanList" style="margin-top:8px"></div>
   </div>
 </div>
 
@@ -1762,6 +1771,7 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
   <!-- Op content -->
   <div id="opContent" style="display:none">
   <button class="home-btn" id="btnDisables" style="width:100%;margin:0 0 14px"><span>Disables &amp; maintenance</span><span class="home-btn-arrow">›</span></button>
+  <button class="home-btn" id="btnNetworkBans" style="width:100%;margin:0 0 14px"><span>Network bans</span><span class="home-btn-arrow">›</span></button>
 
     <!-- Op session banner -->
     <div style="display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(192,0,14,.09) 0%,rgba(192,0,14,.04) 100%);border:1px solid rgba(192,0,14,.28);border-radius:12px;padding:10px 14px;margin-bottom:14px;box-shadow:0 0 20px rgba(192,0,14,.07),inset 0 1px 0 rgba(255,0,0,.07)">
@@ -2664,7 +2674,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.24';
+var SC6_VERSION='2.9.25';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -3658,7 +3668,7 @@ function logOpAccess(which){
 function show(id){
   var home=document.getElementById('home');
   home.style.display='none';
-  ['devView','opView','disablesView'].forEach(function(v){document.getElementById(v).classList.remove('open')});
+  ['devView','opView','disablesView','networkBansView'].forEach(function(v){document.getElementById(v).classList.remove('open')});
   if(id){document.getElementById(id).classList.add('open');}
   else{home.style.display='flex';home.style.animation='none';home.offsetHeight;home.style.animation='';if(typeof eResize==='function')eResize();}
 }
@@ -5381,8 +5391,10 @@ document.getElementById('opLinkBanAdd').addEventListener('click',function(){
   });
 });
 
-document.getElementById('btnDisables').addEventListener('click',function(){show('disablesView');refreshOpUpdates();if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();if(typeof refreshOpLock==='function')refreshOpLock();var _lbWs=document.getElementById('opLinkBanWs');if(_lbWs)_lbWs.textContent=getOpWs();refreshOpPanelBans();refreshOpLinkBans();_fillMyIp(document.getElementById('opPanelBanIp'));_fillMyIp(document.getElementById('opLinkBanIp'));});
+document.getElementById('btnDisables').addEventListener('click',function(){show('disablesView');refreshOpUpdates();if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();if(typeof refreshOpLock==='function')refreshOpLock();});
 document.getElementById('disBack').addEventListener('click',function(){show('opView');});
+document.getElementById('btnNetworkBans').addEventListener('click',function(){show('networkBansView');var _lbWs=document.getElementById('opLinkBanWs');if(_lbWs)_lbWs.textContent=getOpWs();refreshOpPanelBans();refreshOpLinkBans();_fillMyIp(document.getElementById('opPanelBanIp'));_fillMyIp(document.getElementById('opLinkBanIp'));});
+document.getElementById('networkBansBack').addEventListener('click',function(){show('opView');});
 buildDisableRows();refreshOpMaint();refreshDisables();refreshOpUpdates();
 setInterval(function(){refreshOpMaint();refreshDisables();},30000);
 
@@ -5419,6 +5431,12 @@ document.getElementById('opUpdateAdd').addEventListener('click',function(){
   if(!txt)return;
   syncFetch(updatesUrl(),{method:'POST',body:JSON.stringify({text:txt,at:new Date().toISOString()})})
     .then(function(){exLog('Update added',txt.slice(0,80),'operator',true);inp.value='';refreshOpUpdates();})
+    .catch(function(e){alert('Failed: '+e.message);});
+});
+document.getElementById('opUpdateDeleteAll').addEventListener('click',function(){
+  if(!confirm('Delete ALL update log entries? This can\'t be undone.'))return;
+  syncFetch(updatesUrl(),{method:'DELETE'})
+    .then(function(){exLog('Updates cleared','all entries deleted','operator',true);refreshOpUpdates();})
     .catch(function(e){alert('Failed: '+e.message);});
 });
 
