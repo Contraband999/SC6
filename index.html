@@ -318,6 +318,23 @@ section .sec-body{padding:14px 16px}
 .dis-input{flex:1 1 150px;min-width:0;max-width:100%;font-size:.72rem;padding:6px 8px;box-sizing:border-box}
 .dis-controls .btn-sm{flex:0 0 auto}
 .panel-back:active{opacity:.7}
+.an-stats-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.an-stat{flex:1 1 110px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px 10px;text-align:center;min-width:0}
+.an-stat-num{font-size:1.25rem;font-weight:800;color:#f5c800;line-height:1.2;overflow-wrap:anywhere}
+.an-stat-label{font-size:.62rem;color:#888;text-transform:uppercase;letter-spacing:.05em;margin-top:3px}
+.an-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.an-grid .dis-card{margin-bottom:0}
+.an-barchart{display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:10px;padding-top:6px}
+.an-bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.an-bar{width:100%;max-width:26px;background:linear-gradient(180deg,#f5c800,rgba(245,200,0,.35));border-radius:3px 3px 0 0;min-height:2px;transition:height .3s ease}
+.an-bar-label{font-size:.56rem;color:#666;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.an-breaklist{margin-top:8px;display:flex;flex-direction:column;gap:7px}
+.an-break-row{display:flex;flex-direction:column;gap:2px;min-width:0}
+.an-break-top{display:flex;justify-content:space-between;gap:8px;font-size:.68rem;color:#ccc}
+.an-break-top span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.an-break-top span:last-child{color:#888;flex:0 0 auto}
+.an-break-track{height:5px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden}
+.an-break-fill{height:100%;background:linear-gradient(90deg,#f5c800,#ff9d00);border-radius:3px}
 #panicCard.panic-active{border-color:rgba(255,50,50,.75);animation:panicPulse 1.8s ease-in-out infinite}
 #panicCard .dis-status.panic-on{color:#ff4444;font-weight:800;letter-spacing:.02em}
 #panicBtn.panic-on{background:#ff2020;border-color:#ff2020;color:#fff}
@@ -1377,7 +1394,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.30</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.31</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1817,6 +1834,72 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
   </div>
 </div>
 
+<div class="panel-view" id="analyticsView">
+  <button class="panel-back" id="analyticsBack">‹ Back</button>
+  <div class="dis-head">
+    <h3>Analytics</h3>
+    <p class="note" style="margin:4px 0 0">Hits, referrers and visitor breakdown for workspace <code id="analyticsWs" style="color:#f5c800">void-alpha</code>.</p>
+  </div>
+
+  <div class="dis-card">
+    <div class="dis-controls">
+      <select id="analyticsRange" style="font-size:.68rem;padding:4px 8px;background:rgba(255,255,255,.06);border:1px solid var(--faint);border-radius:6px;color:#ccc;outline:none;cursor:pointer">
+        <option value="1">Last 24 hours</option>
+        <option value="7" selected>Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="0">All time</option>
+      </select>
+      <select id="analyticsLinkFilter" style="font-size:.68rem;padding:4px 8px;background:rgba(255,255,255,.06);border:1px solid var(--faint);border-radius:6px;color:#ccc;outline:none;cursor:pointer;max-width:180px">
+        <option value="">All links</option>
+      </select>
+      <button class="btn-sm" id="analyticsRefresh">↻ Refresh</button>
+      <button class="btn-sm" id="analyticsExportCsv">Export CSV</button>
+    </div>
+    <div id="analyticsLoading" class="note" style="margin:10px 0 0">Loading…</div>
+  </div>
+
+  <div id="analyticsBody" style="display:none">
+    <div class="an-stats-row">
+      <div class="an-stat"><div class="an-stat-num" id="anStatHits">0</div><div class="an-stat-label">Hits</div></div>
+      <div class="an-stat"><div class="an-stat-num" id="anStatUnique">0</div><div class="an-stat-label">Unique IPs</div></div>
+      <div class="an-stat"><div class="an-stat-num" id="anStatVpn">0</div><div class="an-stat-label">VPN / proxy</div></div>
+      <div class="an-stat"><div class="an-stat-num" id="anStatTopCountry">—</div><div class="an-stat-label">Top country</div></div>
+    </div>
+
+    <div class="dis-card">
+      <div class="dis-title">Hits over time</div>
+      <div id="anTimeChart" class="an-barchart"></div>
+    </div>
+
+    <div class="an-grid">
+      <div class="dis-card">
+        <div class="dis-title">Top referrers</div>
+        <div id="anReferrers" class="an-breaklist"></div>
+      </div>
+      <div class="dis-card">
+        <div class="dis-title">Countries</div>
+        <div id="anCountries" class="an-breaklist"></div>
+      </div>
+      <div class="dis-card">
+        <div class="dis-title">Device type</div>
+        <div id="anDevices" class="an-breaklist"></div>
+      </div>
+      <div class="dis-card">
+        <div class="dis-title">OS</div>
+        <div id="anOs" class="an-breaklist"></div>
+      </div>
+      <div class="dis-card">
+        <div class="dis-title">Browser</div>
+        <div id="anBrowsers" class="an-breaklist"></div>
+      </div>
+      <div class="dis-card">
+        <div class="dis-title">By link</div>
+        <div id="anLinks" class="an-breaklist"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="panel-view" id="opView">
   <button class="panel-back" id="opBack">‹ Back</button>
 
@@ -1835,6 +1918,7 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
   <div id="opContent" style="display:none">
   <button class="home-btn" id="btnDisables" style="width:100%;margin:0 0 14px"><span>Disables &amp; maintenance</span><span class="home-btn-arrow">›</span></button>
   <button class="home-btn" id="btnNetworkBans" style="width:100%;margin:0 0 14px"><span>Network bans</span><span class="home-btn-arrow">›</span></button>
+  <button class="home-btn" id="btnAnalytics" style="width:100%;margin:0 0 14px"><span>Analytics</span><span class="home-btn-arrow">›</span></button>
 
     <!-- Op session banner -->
     <div style="display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(192,0,14,.09) 0%,rgba(192,0,14,.04) 100%);border:1px solid rgba(192,0,14,.28);border-radius:12px;padding:10px 14px;margin-bottom:14px;box-shadow:0 0 20px rgba(192,0,14,.07),inset 0 1px 0 rgba(255,0,0,.07)">
@@ -2741,7 +2825,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.30';
+var SC6_VERSION='2.9.31';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -3735,7 +3819,7 @@ function logOpAccess(which){
 function show(id){
   var home=document.getElementById('home');
   home.style.display='none';
-  ['devView','opView','disablesView','networkBansView'].forEach(function(v){document.getElementById(v).classList.remove('open')});
+  ['devView','opView','disablesView','networkBansView','analyticsView'].forEach(function(v){document.getElementById(v).classList.remove('open')});
   if(id){document.getElementById(id).classList.add('open');}
   else{home.style.display='flex';home.style.animation='none';home.offsetHeight;home.style.animation='';if(typeof eResize==='function')eResize();}
 }
@@ -5570,6 +5654,166 @@ document.getElementById('btnDisables').addEventListener('click',function(){show(
 document.getElementById('disBack').addEventListener('click',function(){show('opView');});
 document.getElementById('btnNetworkBans').addEventListener('click',function(){show('networkBansView');var _lbWs=document.getElementById('opLinkBanWs');if(_lbWs)_lbWs.textContent=getOpWs();refreshOpPanelBans();refreshOpLinkBans();_fillMyIp(document.getElementById('opPanelBanIp'));_fillMyIp(document.getElementById('opLinkBanIp'));});
 document.getElementById('networkBansBack').addEventListener('click',function(){show('opView');});
+
+// ── Analytics dashboard ──
+var _anEntries=null; // flattened hit-log entries for the current workspace (cached until next refresh)
+var _anFiltered=[]; // entries after range+link filtering, kept for CSV export
+function _anEsc(s){return (s===undefined||s===null)?'':String(s);}
+function _anFmtDay(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function _anFmtHour(d){return String(d.getHours()).padStart(2,'0')+':00';}
+function _anTopN(counts,n){
+  return Object.keys(counts).map(function(k){return {name:k,count:counts[k]};}).sort(function(a,b){return b.count-a.count;}).slice(0,n||8);
+}
+function _anRenderBreak(elId,rows,emptyLabel){
+  var el=document.getElementById(elId);
+  if(!el)return;
+  if(!rows.length){el.innerHTML='<p class="note" style="margin:0">'+(emptyLabel||'No data.')+'</p>';return;}
+  var max=rows[0].count||1;
+  el.innerHTML=rows.map(function(r){
+    var pct=Math.max(4,Math.round((r.count/max)*100));
+    return '<div class="an-break-row"><div class="an-break-top"><span>'+_anEsc(r.name)+'</span><span>'+r.count+'</span></div><div class="an-break-track"><div class="an-break-fill" style="width:'+pct+'%"></div></div></div>';
+  }).join('');
+}
+function refreshAnalytics(){
+  var ws=getOpWs();
+  var wsEl=document.getElementById('analyticsWs');if(wsEl)wsEl.textContent=ws;
+  var loading=document.getElementById('analyticsLoading'),body=document.getElementById('analyticsBody');
+  if(loading)loading.style.display='';
+  if(body)body.style.display='none';
+  fetch(FIREBASE_BASE+'_sc6/workspaces/'+encodeURIComponent(ws)+'/redirectLogs.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(data){
+    var entries=[];
+    if(data&&typeof data==='object'){
+      Object.keys(data).forEach(function(linkId){
+        var hits=data[linkId]||{};
+        Object.keys(hits).forEach(function(key){
+          var e=hits[key]||{};
+          entries.push({
+            time:e.time,linkId:linkId,ip:e.ip||'?',country:e.country||'?',city:e.city||'?',region:e.region||'?',
+            isp:e.isp||'?',asn:e.asn||'?',os:e.os||'?',browser:e.browser||'?',device:e.device||'?',model:e.model||'',
+            referer:e.referer||'?',refSource:e.refSource||'',isVpn:!!e.isVpn,dwell:e.dwell,param:e.param||'',geoBlocked:!!e.geoBlocked
+          });
+        });
+      });
+    }
+    _anEntries=entries;
+    // Populate link filter (preserve current selection if still valid)
+    var linkSel=document.getElementById('analyticsLinkFilter');
+    if(linkSel){
+      var cur=linkSel.value;
+      var linkIds=Array.from(new Set(entries.map(function(e){return e.linkId;}))).sort();
+      linkSel.innerHTML='<option value="">All links</option>'+linkIds.map(function(id){return '<option value="'+_anEsc(id)+'">'+_anEsc(id)+'</option>';}).join('');
+      if(linkIds.indexOf(cur)!==-1)linkSel.value=cur;
+    }
+    _anApplyFilters();
+    if(loading)loading.style.display='none';
+    if(body)body.style.display='';
+  });
+}
+function _anApplyFilters(){
+  if(!_anEntries)return;
+  var days=parseInt((document.getElementById('analyticsRange')||{}).value||'7',10);
+  var linkFilter=(document.getElementById('analyticsLinkFilter')||{}).value||'';
+  var cutoff=days>0?(Date.now()-days*86400000):0;
+  var filtered=_anEntries.filter(function(e){
+    if(linkFilter&&e.linkId!==linkFilter)return false;
+    if(!e.time)return false;
+    var t=Date.parse(e.time);
+    if(isNaN(t))return false;
+    return t>=cutoff;
+  });
+  _anFiltered=filtered;
+  // ── Summary stats ──
+  var ips=new Set(),countryCounts={},vpnCount=0;
+  filtered.forEach(function(e){
+    if(e.ip&&e.ip!=='?')ips.add(e.ip);
+    if(e.country&&e.country!=='?')countryCounts[e.country]=(countryCounts[e.country]||0)+1;
+    if(e.isVpn)vpnCount++;
+  });
+  var topCountry=_anTopN(countryCounts,1)[0];
+  document.getElementById('anStatHits').textContent=filtered.length;
+  document.getElementById('anStatUnique').textContent=ips.size;
+  document.getElementById('anStatVpn').textContent=vpnCount;
+  document.getElementById('anStatTopCountry').textContent=topCountry?topCountry.name+' ('+topCountry.count+')':'—';
+  // ── Hits over time ──
+  var buckets={},order=[],useHourly=(days===1);
+  var now=new Date();
+  var spanDays=days;
+  if(spanDays<=0){
+    // "All time" — size the chart to the oldest hit still in view, capped to keep it readable.
+    var oldest=now.getTime();
+    filtered.forEach(function(e){var t=Date.parse(e.time);if(!isNaN(t)&&t<oldest)oldest=t;});
+    spanDays=filtered.length?Math.ceil((now.getTime()-oldest)/86400000)+1:1;
+    spanDays=Math.min(90,Math.max(1,spanDays));
+  }
+  if(useHourly){
+    for(var h=23;h>=0;h--){var d=new Date(now.getTime()-h*3600000);var k=_anFmtDay(d)+' '+_anFmtHour(d);buckets[k]=0;order.push(k);}
+  }else{
+    var dcount=Math.min(spanDays,60);
+    for(var d2=dcount-1;d2>=0;d2--){var dd=new Date(now.getTime()-d2*86400000);var k2=_anFmtDay(dd);buckets[k2]=0;order.push(k2);}
+  }
+  filtered.forEach(function(e){
+    var t=Date.parse(e.time);if(isNaN(t))return;
+    var dt=new Date(t);
+    var key=useHourly?(_anFmtDay(dt)+' '+_anFmtHour(dt)):_anFmtDay(dt);
+    if(buckets.hasOwnProperty(key))buckets[key]++;
+  });
+  var maxBucket=Math.max(1,Math.max.apply(null,order.map(function(k){return buckets[k];})));
+  var chartEl=document.getElementById('anTimeChart');
+  if(chartEl){
+    chartEl.innerHTML=order.map(function(k){
+      var v=buckets[k];
+      var h=Math.max(2,Math.round((v/maxBucket)*100));
+      var lbl=useHourly?k.split(' ')[1]:k.slice(5);
+      return '<div class="an-bar-col" title="'+k+': '+v+' hit(s)"><div class="an-bar" style="height:'+h+'%"></div><div class="an-bar-label">'+lbl+'</div></div>';
+    }).join('');
+  }
+  // ── Breakdowns ──
+  var refCounts={},countryCounts2={},deviceCounts={},osCounts={},browserCounts={},linkCounts={};
+  filtered.forEach(function(e){
+    var ref=e.refSource||(e.referer&&e.referer!=='?'?e.referer:'Direct / none');
+    refCounts[ref]=(refCounts[ref]||0)+1;
+    var c=e.country&&e.country!=='?'?e.country:'Unknown';
+    countryCounts2[c]=(countryCounts2[c]||0)+1;
+    var dv=e.device&&e.device!=='?'?e.device:'Unknown';
+    deviceCounts[dv]=(deviceCounts[dv]||0)+1;
+    var os=e.os&&e.os!=='?'?e.os:'Unknown';
+    osCounts[os]=(osCounts[os]||0)+1;
+    var br=e.browser&&e.browser!=='?'?e.browser:'Unknown';
+    browserCounts[br]=(browserCounts[br]||0)+1;
+    linkCounts[e.linkId]=(linkCounts[e.linkId]||0)+1;
+  });
+  _anRenderBreak('anReferrers',_anTopN(refCounts,8));
+  _anRenderBreak('anCountries',_anTopN(countryCounts2,8));
+  _anRenderBreak('anDevices',_anTopN(deviceCounts,6));
+  _anRenderBreak('anOs',_anTopN(osCounts,6));
+  _anRenderBreak('anBrowsers',_anTopN(browserCounts,6));
+  _anRenderBreak('anLinks',_anTopN(linkCounts,8));
+}
+document.getElementById('analyticsRange').addEventListener('change',_anApplyFilters);
+document.getElementById('analyticsLinkFilter').addEventListener('change',_anApplyFilters);
+document.getElementById('analyticsRefresh').addEventListener('click',refreshAnalytics);
+document.getElementById('analyticsExportCsv').addEventListener('click',function(){
+  var rows=_anFiltered;
+  if(!rows||!rows.length){alert('No hits to export for the current filters.');return;}
+  var cols=['time','linkId','ip','country','city','region','isp','asn','os','browser','device','model','referer','refSource','isVpn','dwell','param','geoBlocked'];
+  function csvCell(v){
+    if(v===undefined||v===null)v='';
+    v=String(v);
+    if(/[",\n]/.test(v))v='"'+v.replace(/"/g,'""')+'"';
+    return v;
+  }
+  var lines=[cols.join(',')];
+  rows.forEach(function(e){lines.push(cols.map(function(c){return csvCell(e[c]);}).join(','));});
+  var blob=new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='sc6-hits-'+getOpWs()+'-'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+  if(typeof exLog==='function')exLog('📊 Analytics CSV exported',rows.length+' hit(s) — WS: '+getOpWs(),'operator');
+});
+document.getElementById('btnAnalytics').addEventListener('click',function(){show('analyticsView');refreshAnalytics();});
+document.getElementById('analyticsBack').addEventListener('click',function(){show('opView');});
 buildDisableRows();refreshOpMaint();refreshDisables();refreshOpUpdates();
 setInterval(function(){refreshOpMaint();refreshDisables();},30000);
 
