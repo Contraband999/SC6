@@ -1369,7 +1369,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.27</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.28</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1389,6 +1389,25 @@ document.addEventListener('DOMContentLoaded',function(){
 <!-- ══════════ EYE OVERLOAD VIDEO ══════════ -->
 <div id="eyeOverloadOverlay" style="display:none;position:fixed;inset:0;z-index:99999;background:#000;opacity:0;transition:opacity .6s ease">
   <video id="eyeOverloadVideo" src="assets/eye-overload.mp4" playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
+</div>
+
+<!-- ══════════ QR CODE MODAL ══════════ -->
+<!-- Kept as a top-level sibling (NOT nested inside a .panel-view) — .panel-view sets
+     a CSS transform for its slide-in animation, and any ancestor with a transform
+     turns position:fixed descendants into being positioned relative to THAT ancestor's
+     box instead of the real viewport. Nested inside the dev panel, this modal was
+     anchored to the (tall, scrollable) panel's box, so it could render off-screen,
+     requiring a scroll to reach it. Living here, inset:0 is always the real viewport. -->
+<div id="scQrModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:20px">
+  <div style="background:#140406;border:1px solid rgba(255,200,0,.25);border-radius:14px;padding:18px 18px 16px;max-width:320px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)">
+    <div style="font-size:.62rem;color:#f5c800;font-weight:700;letter-spacing:.08em;margin-bottom:12px">QR CODE</div>
+    <div id="scQrBox" style="background:#fff;padding:12px;border-radius:10px;display:inline-block;line-height:0"></div>
+    <div id="scQrLink" style="font-size:.6rem;color:#888;word-break:break-all;line-height:1.4;margin:12px 4px 0"></div>
+    <div style="display:flex;gap:7px;margin-top:14px">
+      <a id="scQrDownload" href="#" download="sc6-qr.png" class="btn-sm" style="flex:1;text-decoration:none;text-align:center;font-size:.7rem">Download PNG</a>
+      <button class="btn-sm" id="scQrClose" style="flex:1;font-size:.7rem">Close</button>
+    </div>
+  </div>
 </div>
 
 <!-- ══════════ ARCHIVE MODAL ══════════ -->
@@ -1591,18 +1610,6 @@ document.addEventListener('DOMContentLoaded',function(){
         </div>
       </div>
     </section>
-
-    <div id="scQrModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:20px">
-      <div style="background:#140406;border:1px solid rgba(255,200,0,.25);border-radius:14px;padding:18px 18px 16px;max-width:320px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)">
-        <div style="font-size:.62rem;color:#f5c800;font-weight:700;letter-spacing:.08em;margin-bottom:12px">QR CODE</div>
-        <div id="scQrBox" style="background:#fff;padding:12px;border-radius:10px;display:inline-block;line-height:0"></div>
-        <div id="scQrLink" style="font-size:.6rem;color:#888;word-break:break-all;line-height:1.4;margin:12px 4px 0"></div>
-        <div style="display:flex;gap:7px;margin-top:14px">
-          <a id="scQrDownload" href="#" download="sc6-qr.png" class="btn-sm" style="flex:1;text-decoration:none;text-align:center;font-size:.7rem">Download PNG</a>
-          <button class="btn-sm" id="scQrClose" style="flex:1;font-size:.7rem">Close</button>
-        </div>
-      </div>
-    </div>
 
     <section>
       <div class="sec-head"><h3>Error links</h3><p class="note" style="margin:4px 0 0">Generate fake 404 trap links. Visitors are logged.</p></div>
@@ -2699,7 +2706,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.27';
+var SC6_VERSION='2.9.28';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
