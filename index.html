@@ -318,6 +318,11 @@ section .sec-body{padding:14px 16px}
 .dis-input{flex:1 1 150px;min-width:0;max-width:100%;font-size:.72rem;padding:6px 8px;box-sizing:border-box}
 .dis-controls .btn-sm{flex:0 0 auto}
 .panel-back:active{opacity:.7}
+#panicCard.panic-active{border-color:rgba(255,50,50,.75);animation:panicPulse 1.8s ease-in-out infinite}
+#panicCard .dis-status.panic-on{color:#ff4444;font-weight:800;letter-spacing:.02em}
+#panicBtn.panic-on{background:#ff2020;border-color:#ff2020;color:#fff}
+#panicBtn.panic-off{background:rgba(192,0,14,.18);border-color:rgba(255,50,50,.5);color:#ff6b6b}
+@keyframes panicPulse{0%,100%{box-shadow:0 0 0 rgba(255,40,40,0)}50%{box-shadow:0 0 26px rgba(255,40,40,.4)}}
 
 /* ── Code entry ── */
 .code-wrap{margin-bottom:12px}
@@ -1369,7 +1374,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.28</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.29</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1695,6 +1700,17 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
     <h3>Disables &amp; maintenance</h3>
     <p class="note" style="margin:4px 0 0">Control what dev users see. Reasons are shown to them.</p>
   </div>
+
+  <div class="dis-card" id="panicCard" style="border-color:rgba(255,50,50,.4);background:linear-gradient(180deg,rgba(192,0,14,.1),rgba(192,0,14,.03))">
+    <div class="dis-title" style="color:#ff4444;display:flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M10.3 3.1 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.1a2 2 0 0 0-3.4 0Z"/><circle cx="12" cy="16.2" r=".7" fill="currentColor" stroke="none"/></svg>Emergency lockdown</div>
+    <p class="note" style="margin:0 0 10px">One button for a real emergency — turns on the maintenance banner, locks the dev panel, disables error links, and disables every section below, all at once. Not for routine maintenance.</p>
+    <div class="dis-status" id="panicStatus">Checking…</div>
+    <div class="dis-controls" style="margin-top:8px">
+      <input type="text" id="panicReason" maxlength="160" placeholder="Reason (optional)" class="dis-input">
+      <button class="btn-sm" id="panicBtn" style="font-weight:800">—</button>
+    </div>
+  </div>
+
   <div class="dis-card">
     <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none"/></svg>Maintenance banner</div>
     <div class="dis-controls">
@@ -2706,7 +2722,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.28';
+var SC6_VERSION='2.9.29';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -5339,6 +5355,88 @@ function toggleDisable(key,label){
     }).catch(function(e){alert('Failed: '+e.message);});
   });
 }
+// ── Emergency lockdown ("panic button") ──
+// One switch that flips everything Disables & maintenance can control, at once:
+// maintenance banner on, dev panel locked indefinitely, error links + generation
+// off, and every DISABLE_KEYS section disabled. _sc6/panicMode is just a UI flag
+// (so the button/status reflect "we did a full lockdown" specifically) — the
+// actual enforcement is the underlying maintenance/devLocked/disabled/trapGen
+// values this sets, exactly the same ones each individual toggle above writes.
+function panicUrl(){return fbUrl('_sc6/panicMode')}
+function refreshPanic(){
+  fetch(panicUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(p){
+    var active=!!(p&&p.active);
+    var st=document.getElementById('panicStatus');
+    var btn=document.getElementById('panicBtn');
+    var card=document.getElementById('panicCard');
+    if(!st||!btn||!card)return;
+    if(active){
+      st.textContent='🔒 LOCKDOWN ACTIVE'+(p.reason?' — "'+p.reason+'"':'')+(p.at?' · since '+new Date(p.at).toLocaleString():'');
+      st.className='dis-status panic-on';
+      btn.textContent='Stand down — restore everything';
+      btn.className='btn-sm panic-on';
+      card.classList.add('panic-active');
+    }else{
+      st.textContent='Everything operating normally.';
+      st.className='dis-status';
+      btn.textContent='🚨 Lock down everything';
+      btn.className='btn-sm panic-off';
+      card.classList.remove('panic-active');
+    }
+  });
+}
+function panicLockDownAll(reason){
+  var r=reason||'Emergency lockdown';
+  var now=new Date().toISOString();
+  var jobs=[
+    syncFetch(fbUrl('_sc6/maintenance'),{method:'PUT',body:JSON.stringify({on:true,reason:r,at:now})}),
+    syncFetch(devLockedUrl(),{method:'PUT',body:JSON.stringify({locked:true,reason:r,until:null})}),
+    syncFetch(trapGenEnabledUrl(),{method:'PUT',body:JSON.stringify(false)}),
+    syncFetch(trapLinksEnabledUrl(),{method:'PUT',body:JSON.stringify(false)}),
+    syncFetch(panicUrl(),{method:'PUT',body:JSON.stringify({active:true,reason:r,at:now})})
+  ];
+  DISABLE_KEYS.forEach(function(k){
+    jobs.push(syncFetch(fbUrl('_sc6/disabled/'+k[0]),{method:'PUT',body:JSON.stringify({reason:r,at:now})}));
+  });
+  Promise.all(jobs).then(function(){
+    exLog('🚨 Emergency lockdown activated',r,'operator');
+    document.getElementById('panicReason').value='';
+    refreshPanic();refreshOpMaint();refreshOpLock();refreshDisables();
+    if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();
+    if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();
+  }).catch(function(e){alert('Some lockdown steps may have failed — check each toggle: '+e.message);refreshPanic();});
+}
+function panicStandDown(){
+  var jobs=[
+    syncFetch(fbUrl('_sc6/maintenance'),{method:'PUT',body:JSON.stringify({on:false,reason:'',at:new Date().toISOString()})}),
+    syncFetch(devLockedUrl(),{method:'PUT',body:JSON.stringify(false)}),
+    syncFetch(trapGenEnabledUrl(),{method:'PUT',body:JSON.stringify(true)}),
+    syncFetch(trapLinksEnabledUrl(),{method:'PUT',body:JSON.stringify(true)}),
+    syncFetch(panicUrl(),{method:'PUT',body:JSON.stringify(null)})
+  ];
+  DISABLE_KEYS.forEach(function(k){
+    jobs.push(syncFetch(fbUrl('_sc6/disabled/'+k[0]),{method:'PUT',body:JSON.stringify(null)}));
+  });
+  Promise.all(jobs).then(function(){
+    exLog('✅ Emergency lockdown lifted','','operator');
+    refreshPanic();refreshOpMaint();refreshOpLock();refreshDisables();
+    if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();
+    if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();
+  }).catch(function(e){alert('Some restore steps may have failed — check each toggle: '+e.message);refreshPanic();});
+}
+document.getElementById('panicBtn').addEventListener('click',function(){
+  fetch(panicUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(p){
+    var active=!!(p&&p.active);
+    if(active){
+      if(!confirm('Stand down and restore everything to normal operation?'))return;
+      panicStandDown();
+    }else{
+      var reason=(document.getElementById('panicReason').value||'').trim().slice(0,160);
+      if(!confirm('This immediately turns ON the maintenance banner, LOCKS the dev panel, and DISABLES error links + every section below.\n\nUse only for a real emergency. Continue?'))return;
+      panicLockDownAll(reason);
+    }
+  });
+});
 // ── Network bans (panels + per-link) ──
 function _banIpKey(ip){return ip.replace(/[.:]/g,'_');}
 function _fillMyIp(inputEl){
@@ -5425,7 +5523,7 @@ document.getElementById('opLinkBanAdd').addEventListener('click',function(){
   });
 });
 
-document.getElementById('btnDisables').addEventListener('click',function(){show('disablesView');refreshOpUpdates();if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();if(typeof refreshOpLock==='function')refreshOpLock();});
+document.getElementById('btnDisables').addEventListener('click',function(){show('disablesView');refreshOpUpdates();if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();if(typeof refreshOpLock==='function')refreshOpLock();if(typeof refreshPanic==='function')refreshPanic();if(typeof refreshDisables==='function')refreshDisables();if(typeof refreshOpMaint==='function')refreshOpMaint();});
 document.getElementById('disBack').addEventListener('click',function(){show('opView');});
 document.getElementById('btnNetworkBans').addEventListener('click',function(){show('networkBansView');var _lbWs=document.getElementById('opLinkBanWs');if(_lbWs)_lbWs.textContent=getOpWs();refreshOpPanelBans();refreshOpLinkBans();_fillMyIp(document.getElementById('opPanelBanIp'));_fillMyIp(document.getElementById('opLinkBanIp'));});
 document.getElementById('networkBansBack').addEventListener('click',function(){show('opView');});
