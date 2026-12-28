@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.9.33
+// SC6 Redirect Tracker Worker — v2.9.34
 // Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.33';
+const SC6_VERSION = '2.9.34';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -791,6 +791,45 @@ ${twPlayer}
     // Gather visitor info — geo from request.cf, rest from headers
     const cf        = request.cf || {};
     const ip        = request.headers.get('CF-Connecting-IP') || '?';
+
+    // ── Rate-based auto-flagging ──
+    // Tracks hits per IP (across all links/workspaces) in a sliding window and
+    // auto-flags — never auto-bans — an IP that bursts past the operator-set
+    // threshold, so it shows up for manual review in Network bans. Best-effort
+    // (read-then-write, no transaction) — an occasional race under-counts by
+    // one, which is fine for a soft heuristic. Never blocks the actual hit.
+    if (ip !== '?') {
+      const ipKeyRate = ip.replace(/[.:]/g, '_');
+      try {
+        const settRes = await fetch(`${FIREBASE}/_sc6/rateFlagSettings.json`, { signal: AbortSignal.timeout(1200) });
+        const sett = settRes.ok ? await settRes.json() : null;
+        if (sett && sett.enabled) {
+          const threshold = Math.max(2, sett.threshold || 8);
+          const windowMs = Math.max(1, sett.windowSeconds || 10) * 1000;
+          const rtUrl = `${FIREBASE}/_sc6/rateTrack/${ipKeyRate}.json`;
+          const rtRes = await fetch(rtUrl, { signal: AbortSignal.timeout(1200) });
+          const rt = rtRes.ok ? await rtRes.json() : null;
+          const now = Date.now();
+          let count = 1, windowStart = now;
+          if (rt && rt.windowStart && (now - rt.windowStart) < windowMs) {
+            count = (rt.count || 0) + 1;
+            windowStart = rt.windowStart;
+          }
+          ctx.waitUntil(fetch(rtUrl, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ count, windowStart, lastSeen: now }) }).catch(() => {}));
+          if (count === threshold) {
+            // Crossed the threshold on this hit — flag it once (not on every subsequent hit this window).
+            const flagUrl = `${FIREBASE}/_sc6/flaggedIPs/${ipKeyRate}.json`;
+            const flagDetail = '⚡ Bursty IP auto-flagged — IP: ' + ip + ' | ' + count + ' hits in ' + Math.round(windowMs / 1000) + 's | ' + (cf.city || '?') + ', ' + (cf.country || '?') + ' | ISP: ' + (cf.asOrganization || '?') + ' | Link: ' + resolvedId + ' WS:' + ws;
+            ctx.waitUntil(fetch(flagUrl, {
+              method: 'PUT', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ip, count, windowSeconds: Math.round(windowMs / 1000), flaggedAt: now, linkId: resolvedId, ws, city: cf.city || '?', country: cf.country || '?', isp: cf.asOrganization || '?' })
+            }).catch(() => {}));
+            fireServerAlert('bursty_ip_flagged', flagDetail, ctx);
+            ctx.waitUntil(writeExecLog({ time: new Date(now).toISOString(), t: new Date(now).toISOString(), action: '⚡ Bursty IP auto-flagged', detail: flagDetail, who: 'visitor', tag: '?' }));
+          }
+        }
+      } catch (e) { /* rate-tracking failures shouldn't break ordinary redirects */ }
+    }
 
     // ── Per-link network ban ──
     // Operator can block a network (keyed by its public IP) from using one
