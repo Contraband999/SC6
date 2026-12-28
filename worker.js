@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.9.32
+// SC6 Redirect Tracker Worker — v2.9.33
 // Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.32';
+const SC6_VERSION = '2.9.33';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -31,22 +31,38 @@ function fireServerAlert(actionKey, detail, ctx) {
       const alerts = Array.isArray(d) ? d : Object.values(d);
       const now = new Date().toLocaleString();
       for (const a of alerts) {
-        if (!a || !a.email || !Array.isArray(a.actions)) continue;
+        if (!a || !Array.isArray(a.actions) || (!a.email && !a.discordWebhook)) continue;
         if (a.paused === true) continue;
         if (a.code) continue; // these alerts have no associated dev code — only blanket (any-user) rules fire
         if (a.actions.indexOf(actionKey) < 0) continue;
         const subject = 'SC6 Alert — ' + actionKey.replace(/_/g, ' ');
         const message = '[' + actionKey.toUpperCase() + ']\n\n' + detail + '\n\nTime: ' + now;
-        await fetch('https://api.emailjs.com/api/v1.0/email/send', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            service_id: EJS_SERVICE,
-            template_id: EJS_TEMPLATE,
-            user_id: EJS_PUBLIC,
-            template_params: { to_email: a.email, subject, message },
-          }),
-        }).catch(() => {});
+        if (a.email) {
+          await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              service_id: EJS_SERVICE,
+              template_id: EJS_TEMPLATE,
+              user_id: EJS_PUBLIC,
+              template_params: { to_email: a.email, subject, message },
+            }),
+          }).catch(() => {});
+        }
+        if (a.discordWebhook) {
+          await fetch(a.discordWebhook, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              embeds: [{
+                title: subject,
+                description: detail,
+                color: 0xf5c800,
+                footer: { text: now }
+              }]
+            }),
+          }).catch(() => {});
+        }
       }
     } catch (e) { /* alert failures shouldn't break the redirect */ }
   })();

@@ -1394,7 +1394,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.32</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.33</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -2513,10 +2513,13 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
 
         <!-- Global action alerts -->
         <section>
-          <div class="sec-head"><h3>Global action alerts</h3><p class="note" style="margin:4px 0 0">Email on specific SC6-wide events. Select a user code and choose which actions trigger an alert.</p></div>
+          <div class="sec-head"><h3>Global action alerts</h3><p class="note" style="margin:4px 0 0">Email and/or Discord on specific SC6-wide events. Select a user code and choose which actions trigger an alert.</p></div>
           <div class="sec-body">
             <div class="row">
-              <input type="email" id="opGlobalAlertEmail" maxlength="100" placeholder="Email to alert…" style="flex:1">
+              <input type="email" id="opGlobalAlertEmail" maxlength="100" placeholder="Email to alert (optional)…" style="flex:1">
+            </div>
+            <div class="row" style="margin-top:6px">
+              <input type="url" id="opGlobalAlertDiscord" maxlength="300" placeholder="Discord webhook URL (optional)…" style="flex:1">
             </div>
             <div class="row" style="margin-top:6px">
               <input type="text" id="opGlobalAlertCode" maxlength="32" placeholder="User code (e.g. 010709) — blank = any user…" style="flex:1">
@@ -2545,6 +2548,7 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
             <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px">
               <button class="btn-sm" id="opGlobalAlertRefresh" style="font-size:.65rem">Refresh</button>
               <button class="btn-sm" id="opGlobalAlertTest" style="font-size:.65rem;color:#f5c800;border-color:rgba(245,200,0,.3)">Send test email</button>
+              <button class="btn-sm" id="opGlobalAlertTestDiscord" style="font-size:.65rem;color:#7289da;border-color:rgba(114,137,218,.4)">Send test Discord ping</button>
               <span id="opGlobalAlertTestResult" style="font-size:.65rem;color:#aaa"></span>
             </div>
           </div>
@@ -2825,7 +2829,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.32';
+var SC6_VERSION='2.9.33';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -8166,6 +8170,17 @@ function fireWsAlerts(workspace,eventLabel,from){
   });
 }
 
+// ── Discord webhook helper ──
+// Discord's webhook execute endpoint allows cross-origin browser POSTs, so this
+// can fire straight from the operator panel without a server round-trip.
+function sc6SendDiscord(webhookUrl,title,message,color){
+  if(!webhookUrl)return Promise.resolve();
+  return fetch(webhookUrl,{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({embeds:[{title:title,description:message,color:color||0xf5c800,footer:{text:new Date().toLocaleString()}}]})
+  }).catch(function(){});
+}
+
 // ── Fire global action alerts ──
 function fireGlobalAlerts(actionKey,code,detail,from){
   fetch(fbUrl('_sc6/globalAlerts')).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
@@ -8173,7 +8188,7 @@ function fireGlobalAlerts(actionKey,code,detail,from){
     var alerts=Array.isArray(d)?d:Object.values(d);
     var now=new Date().toLocaleString();
     alerts.forEach(function(a){
-      if(!a||!a.email||!a.actions)return;
+      if(!a||!a.actions||(!a.email&&!a.discordWebhook))return;
       if(a.paused===true)return;
       // code filter: empty = any user
       if(a.code&&a.code!==code)return;
@@ -8183,7 +8198,8 @@ function fireGlobalAlerts(actionKey,code,detail,from){
       var nameLabel=nick?userCode+' ('+nick+')':userCode;
       var subj='SC6 Alert — '+actionKey.replace(/_/g,' ')+' — '+nameLabel;
       var msg='['+nameLabel.toUpperCase()+']\n\n'+detail+'\n\nTime: '+now+(from?'\nFrom: '+from:'');
-      sc6SendAlert(a.email,subj,msg);
+      if(a.email)sc6SendAlert(a.email,subj,msg);
+      if(a.discordWebhook)sc6SendDiscord(a.discordWebhook,subj,msg);
     });
   });
 }
@@ -8545,10 +8561,13 @@ function loadGlobalAlerts(){
     };
     ul.innerHTML=arr.map(function(a,i){
       var acts=(a.actions||[]).map(function(k){return actionLabels[k]||k;}).join(', ');
+      var channels=[];
+      if(a.email)channels.push(esc(a.email));
+      if(a.discordWebhook)channels.push('<span style="color:#7289da">Discord ⚡'+esc(a.discordWebhook.slice(-6))+'</span>');
       return '<li style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">'
         +'<div style="display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap">'
         +'<div style="flex:1;min-width:0">'
-        +'<div style="font-size:.7rem;color:#ccc">'+esc(a.email||'?')+(a.code?'<span style="color:#f5c800;margin-left:5px">code: '+esc(a.code)+'</span>':'')+'</div>'
+        +'<div style="font-size:.7rem;color:#ccc">'+(channels.join(' · ')||'?')+(a.code?'<span style="color:#f5c800;margin-left:5px">code: '+esc(a.code)+'</span>':'')+'</div>'
         +'<div style="font-size:.62rem;color:#888;margin-top:2px">'+esc(acts||'none')+'</div>'
         +(a.paused?'<div style="font-size:.62rem;color:#ff6b6b;margin-top:1px">⏸ Paused</div>':'')
         +'</div>'
@@ -8584,19 +8603,22 @@ function loadGlobalAlerts(){
 
 document.getElementById('opGlobalAlertAdd').addEventListener('click',function(){
   var email=document.getElementById('opGlobalAlertEmail').value.trim();
+  var discordWebhook=document.getElementById('opGlobalAlertDiscord').value.trim();
   var code=document.getElementById('opGlobalAlertCode').value.trim();
   var actions=[].slice.call(document.querySelectorAll('.op-alert-chk:checked')).map(function(c){return c.value;});
-  if(!email){alert('Enter an email address.');return;}
+  if(!email&&!discordWebhook){alert('Enter an email address and/or a Discord webhook URL.');return;}
+  if(discordWebhook&&!/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//.test(discordWebhook)){alert('That doesn\'t look like a Discord webhook URL (should start with https://discord.com/api/webhooks/…).');return;}
   if(!actions.length){alert('Select at least one action to alert on.');return;}
   fetch(globalAlertsUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
     var arr=Array.isArray(d)?d:(d&&typeof d==='object'?Object.values(d):[]);
-    arr.push({email:email,code:code||'',actions:actions,paused:false});
+    arr.push({email:email||'',discordWebhook:discordWebhook||'',code:code||'',actions:actions,paused:false});
     fetch(globalAlertsUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(arr)}).then(function(){
       document.getElementById('opGlobalAlertEmail').value='';
+      document.getElementById('opGlobalAlertDiscord').value='';
       document.getElementById('opGlobalAlertCode').value='';
       document.querySelectorAll('.op-alert-chk').forEach(function(c){c.checked=false;});
       loadGlobalAlerts();
-      exLog('Global action alert added','Email: '+email+(code?' code: '+code:''),'operator',true);
+      exLog('Global action alert added',(email?'Email: '+email+' ':'')+(discordWebhook?'Discord: yes ':'')+(code?'code: '+code:''),'operator',true);
     }).catch(function(){});
   });
 });
@@ -8605,6 +8627,15 @@ document.getElementById('opGlobalAlertTest').addEventListener('click',function()
   var email=document.getElementById('opGlobalAlertEmail').value.trim();
   if(!email){var r=document.getElementById('opGlobalAlertTestResult');if(r){r.textContent='Enter an email above first';r.style.color='#ff6b6b';}return;}
   sc6TestAlert(email,'opGlobalAlertTestResult');
+});
+document.getElementById('opGlobalAlertTestDiscord').addEventListener('click',function(){
+  var webhook=document.getElementById('opGlobalAlertDiscord').value.trim();
+  var r=document.getElementById('opGlobalAlertTestResult');
+  if(!webhook){if(r){r.textContent='Enter a Discord webhook URL above first';r.style.color='#ff6b6b';}return;}
+  if(r){r.textContent='Sending…';r.style.color='#aaa';}
+  sc6SendDiscord(webhook,'SC6 Alert — test ping','This is a test alert from the SC6 operator panel. If you can see this in Discord, the webhook is working.',0x7289da).then(function(){
+    if(r){r.textContent='Sent — check the Discord channel';r.style.color='#4caf50';}
+  });
 });
 
 // ══════════════════════════════════════════
