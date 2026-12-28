@@ -1302,12 +1302,26 @@ function drawIntro(now){
 
 var t0=0;
 function _panelBanIpKey(ip){return ip.replace(/[.:]/g,'_');}
+// Authoritative IP for anything ban-related. Deliberately NOT the multi-provider
+// consensus lookup (getIpInfo) — that mixes several third-party geo-IP APIs (and
+// sometimes GPS) and can legitimately disagree with what Cloudflare itself sees,
+// e.g. on dual-stack IPv4/IPv6 networks where different providers answer over
+// different protocols. The server-side ban check in worker.js's /r route keys off
+// request.headers.get('CF-Connecting-IP') — so matching that exactly (via our own
+// /geo endpoint, which echoes that same header back) is what makes a ban actually
+// apply to the right network instead of silently missing it.
+function _cfIp(cb){
+  fetch(WORKER_BASE+'/geo',{cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(j){cb((j&&j.ip)||'?',j||null);})
+    .catch(function(){cb('?',null);});
+}
 function checkPanelBan(cb){
-  if(typeof getIpInfo!=='function'){cb(false);return;}
+  if(typeof _cfIp!=='function'){cb(false);return;}
   try{
-    getIpInfo(function(info){
-      var ip=info&&info.ip;
+    _cfIp(function(ip,raw){
       if(!ip||ip==='?'){cb(false);return;}
+      var info=raw?{ip:ip,city:raw.city,country:raw.country,isp:raw.asOrganization}:{ip:ip};
       fetch(FIREBASE_BASE+'_sc6/blockedPanelIPs/'+_panelBanIpKey(ip)+'.json',{cache:'no-store'})
         .then(function(r){return r.ok?r.json():null;})
         .then(function(d){cb(!!d,info);})
@@ -1355,7 +1369,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.26</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.27</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -2685,7 +2699,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.26';
+var SC6_VERSION='2.9.27';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -5321,9 +5335,9 @@ function toggleDisable(key,label){
 // ── Network bans (panels + per-link) ──
 function _banIpKey(ip){return ip.replace(/[.:]/g,'_');}
 function _fillMyIp(inputEl){
-  if(typeof getIpInfo!=='function')return;
-  getIpInfo(function(info){
-    if(info&&info.ip&&info.ip!=='?')inputEl.value=info.ip;
+  if(typeof _cfIp!=='function')return;
+  _cfIp(function(ip){
+    if(ip&&ip!=='?')inputEl.value=ip;
   });
 }
 function refreshOpPanelBans(){

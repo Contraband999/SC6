@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.9.26
+// SC6 Redirect Tracker Worker — v2.9.27
 // Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.26';
+const SC6_VERSION = '2.9.27';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -768,7 +768,7 @@ ${twPlayer}
     if (ip !== '?') {
       const ipKey = ip.replace(/[.:]/g, '_');
       try {
-        const banRes = await fetch(`${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/linkBans/${encodeURIComponent(resolvedId)}/${ipKey}.json`);
+        const banRes = await fetch(`${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/linkBans/${encodeURIComponent(resolvedId)}/${ipKey}.json`, { signal: AbortSignal.timeout(1500) });
         const banned = banRes.ok ? await banRes.json() : null;
         if (banned) {
           fireServerAlert(
