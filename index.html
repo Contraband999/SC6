@@ -1329,7 +1329,10 @@ function checkPanelBan(cb){
       var info=raw?{ip:ip,city:raw.city,country:raw.country,isp:raw.asOrganization}:{ip:ip};
       fetch(FIREBASE_BASE+'_sc6/blockedPanelIPs/'+_panelBanIpKey(ip)+'.json',{cache:'no-store'})
         .then(function(r){return r.ok?r.json():null;})
-        .then(function(d){cb(!!d,info);})
+        .then(function(d){
+          var active=!!d&&(!d.until||d.until>Date.now()); // an expired ban (until in the past) no longer blocks
+          cb(active,info);
+        })
         .catch(function(){cb(false);});
     });
   }catch(e){cb(false);}
@@ -1374,7 +1377,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.29</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.30</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1770,29 +1773,45 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
   <button class="panel-back" id="networkBansBack">‹ Back</button>
   <div class="dis-head">
     <h3>Network bans</h3>
-    <p class="note" style="margin:4px 0 0">Permanently block a network (by IP) from the panels, or from one specific link. Stays blocked until you remove it here.</p>
+    <p class="note" style="margin:4px 0 0">Block a network (by IP) from the panels, or from one specific link — forever, or for a set time.</p>
   </div>
   <div class="dis-card">
     <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><circle cx="12" cy="12" r="9"/><line x1="5" y1="19" x2="19" y2="5"/></svg>Block a network from the panels</div>
-    <p class="note" style="margin:0 0 8px">Permanent — blocks every device on that network (by IP) from opening the operator or dev panel at all. Only removing it here lifts it.</p>
+    <p class="note" style="margin:0 0 8px">Blocks every device on that network (by IP) from opening the operator or dev panel at all. Pick a duration, or leave it permanent.</p>
     <div class="dis-controls">
       <input type="text" id="opPanelBanIp" placeholder="IP address" class="dis-input">
       <button class="btn-sm" id="opPanelBanUseMine">Use my IP</button>
-      <button class="btn-sm" id="opPanelBanAdd">Block forever</button>
+    </div>
+    <div class="dis-controls" style="margin-top:6px">
+      <select id="opPanelBanDuration" title="Ban duration" style="font-size:.65rem;padding:3px 6px;background:rgba(255,255,255,.06);border:1px solid var(--faint);border-radius:6px;color:#888;outline:none;cursor:pointer">
+        <option value="">Permanent</option>
+        <option value="1">1 hour</option>
+        <option value="6">6 hours</option>
+        <option value="24">24 hours</option>
+        <option value="168">7 days</option>
+      </select>
+      <button class="btn-sm" id="opPanelBanAdd">Block</button>
     </div>
     <div id="opPanelBanList" style="margin-top:8px"></div>
   </div>
 
   <div class="dis-card">
     <div class="dis-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;color:#f5c800"><circle cx="12" cy="12" r="9"/><line x1="5" y1="19" x2="19" y2="5"/></svg>Block a network from a link</div>
-    <p class="note" style="margin:0 0 8px">Permanent — blocks every device on that network (by IP) from that one link only (workspace: <code id="opLinkBanWs" style="color:#f5c800">void-alpha</code>). Checked on the live link itself, so it can't be bypassed.</p>
+    <p class="note" style="margin:0 0 8px">Blocks every device on that network (by IP) from that one link only (workspace: <code id="opLinkBanWs" style="color:#f5c800">void-alpha</code>). Checked on the live link itself, so it can't be bypassed. Pick a duration, or leave it permanent.</p>
     <div class="dis-controls">
       <input type="text" id="opLinkBanId" placeholder="Link ID" class="dis-input" style="flex:1 1 90px">
       <input type="text" id="opLinkBanIp" placeholder="IP address" class="dis-input">
     </div>
     <div class="dis-controls" style="margin-top:6px">
       <button class="btn-sm" id="opLinkBanUseMine">Use my IP</button>
-      <button class="btn-sm" id="opLinkBanAdd">Block forever</button>
+      <select id="opLinkBanDuration" title="Ban duration" style="font-size:.65rem;padding:3px 6px;background:rgba(255,255,255,.06);border:1px solid var(--faint);border-radius:6px;color:#888;outline:none;cursor:pointer">
+        <option value="">Permanent</option>
+        <option value="1">1 hour</option>
+        <option value="6">6 hours</option>
+        <option value="24">24 hours</option>
+        <option value="168">7 days</option>
+      </select>
+      <button class="btn-sm" id="opLinkBanAdd">Block</button>
     </div>
     <div id="opLinkBanList" style="margin-top:8px"></div>
   </div>
@@ -2722,7 +2741,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.29';
+var SC6_VERSION='2.9.30';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -5445,6 +5464,17 @@ function _fillMyIp(inputEl){
     if(ip&&ip!=='?')inputEl.value=ip;
   });
 }
+// Friendly "time left" label for a ban's `until` timestamp (ms epoch). null/falsy = permanent.
+function _banTimeLeft(until){
+  if(!until)return'Permanent';
+  var ms=until-Date.now();
+  if(ms<=0)return'Expired';
+  var mins=Math.ceil(ms/60000);
+  var d=Math.floor(mins/1440),h=Math.floor((mins%1440)/60),m=mins%60;
+  if(d>0)return d+'d '+h+'h left';
+  if(h>0)return h+'h '+m+'m left';
+  return m+'m left';
+}
 function refreshOpPanelBans(){
   var list=document.getElementById('opPanelBanList');
   if(!list)return;
@@ -5453,8 +5483,13 @@ function refreshOpPanelBans(){
     var html='';
     Object.keys(data).forEach(function(key){
       var e=data[key]||{};
+      if(e.until&&e.until<=Date.now()){
+        // Expired — lift it and don't show it as still blocked.
+        fetch(FIREBASE_BASE+'_sc6/blockedPanelIPs/'+key+'.json',{method:'DELETE'}).catch(function(){});
+        return;
+      }
       html+='<div class="dis-controls" style="margin-top:4px;padding:6px 8px;background:rgba(255,255,255,.03);border-radius:6px">'
-        +'<span class="label" style="font-size:.74rem">'+(e.ip||key)+'</span>'
+        +'<span class="label" style="font-size:.74rem">'+(e.ip||key)+' <span style="color:#888;font-weight:400">— '+_banTimeLeft(e.until)+'</span></span>'
         +'<button class="btn-sm" data-unban-panel="'+key+'">Unblock</button></div>';
     });
     list.innerHTML=html||'<p class="note" style="margin:0">No networks blocked.</p>';
@@ -5480,8 +5515,12 @@ function refreshOpLinkBans(){
       var ips=data[linkId]||{};
       Object.keys(ips).forEach(function(key){
         var e=ips[key]||{};
+        if(e.until&&e.until<=Date.now()){
+          fetch(FIREBASE_BASE+'_sc6/workspaces/'+ws+'/linkBans/'+encodeURIComponent(linkId)+'/'+key+'.json',{method:'DELETE'}).catch(function(){});
+          return;
+        }
         html+='<div class="dis-controls" style="margin-top:4px;padding:6px 8px;background:rgba(255,255,255,.03);border-radius:6px">'
-          +'<span class="label" style="font-size:.74rem">'+linkId+' — '+(e.ip||key)+'</span>'
+          +'<span class="label" style="font-size:.74rem">'+linkId+' — '+(e.ip||key)+' <span style="color:#888;font-weight:400">— '+_banTimeLeft(e.until)+'</span></span>'
           +'<button class="btn-sm" data-unban-link="'+linkId+'|'+key+'">Unblock</button></div>';
       });
     });
@@ -5502,9 +5541,11 @@ document.getElementById('opPanelBanAdd').addEventListener('click',function(){
   var ipEl=document.getElementById('opPanelBanIp');
   var ip=(ipEl.value||'').trim();
   if(!ip)return;
-  fetch(FIREBASE_BASE+'_sc6/blockedPanelIPs/'+_banIpKey(ip)+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip,at:new Date().toISOString()})}).then(function(){
-    if(typeof exLog==='function')exLog('🌐 Panel network blocked','IP: '+ip,'operator');
-    if(typeof fireGlobalAlerts==='function')fireGlobalAlerts('panel_network_blocked','operator','🌐 Network blocked from the panels — IP: '+ip,'operator');
+  var hrs=parseFloat((document.getElementById('opPanelBanDuration')||{}).value)||0;
+  var until=hrs>0?(Date.now()+hrs*3600*1000):null;
+  fetch(FIREBASE_BASE+'_sc6/blockedPanelIPs/'+_banIpKey(ip)+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip,at:new Date().toISOString(),until:until})}).then(function(){
+    if(typeof exLog==='function')exLog('🌐 Panel network blocked','IP: '+ip+(until?' | '+_banTimeLeft(until):' | Permanent'),'operator');
+    if(typeof fireGlobalAlerts==='function')fireGlobalAlerts('panel_network_blocked','operator','🌐 Network blocked from the panels — IP: '+ip+(until?' ('+_banTimeLeft(until)+')':' (permanent)'),'operator');
     ipEl.value='';
     refreshOpPanelBans();
   });
@@ -5515,9 +5556,11 @@ document.getElementById('opLinkBanAdd').addEventListener('click',function(){
   var linkId=(idEl.value||'').trim(),ip=(ipEl.value||'').trim();
   if(!linkId||!ip)return;
   var ws=getOpWs();
-  fetch(FIREBASE_BASE+'_sc6/workspaces/'+ws+'/linkBans/'+encodeURIComponent(linkId)+'/'+_banIpKey(ip)+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip,at:new Date().toISOString()})}).then(function(){
-    if(typeof exLog==='function')exLog('🌐 Link network blocked','Link: '+linkId+' IP: '+ip,'operator');
-    if(typeof fireGlobalAlerts==='function')fireGlobalAlerts('link_network_blocked','operator','🌐 Network blocked from a link — Link: '+linkId+' | WS: '+ws+' | IP: '+ip,'operator');
+  var hrs=parseFloat((document.getElementById('opLinkBanDuration')||{}).value)||0;
+  var until=hrs>0?(Date.now()+hrs*3600*1000):null;
+  fetch(FIREBASE_BASE+'_sc6/workspaces/'+ws+'/linkBans/'+encodeURIComponent(linkId)+'/'+_banIpKey(ip)+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip,at:new Date().toISOString(),until:until})}).then(function(){
+    if(typeof exLog==='function')exLog('🌐 Link network blocked','Link: '+linkId+' IP: '+ip+(until?' | '+_banTimeLeft(until):' | Permanent'),'operator');
+    if(typeof fireGlobalAlerts==='function')fireGlobalAlerts('link_network_blocked','operator','🌐 Network blocked from a link — Link: '+linkId+' | WS: '+ws+' | IP: '+ip+(until?' ('+_banTimeLeft(until)+')':' (permanent)'),'operator');
     idEl.value='';ipEl.value='';
     refreshOpLinkBans();
   });

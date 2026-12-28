@@ -1,4 +1,4 @@
-// SC6 Redirect Tracker Worker — v2.9.29
+// SC6 Redirect Tracker Worker — v2.9.30
 // Deploy at: s.sharelink-1.workers.dev
 
 const SC6_VERSION = '2.9.29';
@@ -761,16 +761,16 @@ ${twPlayer}
     const ip        = request.headers.get('CF-Connecting-IP') || '?';
 
     // ── Per-link network ban ──
-    // Operator can permanently block a network (keyed by its public IP) from
-    // ever using one specific link, from the Disables & maintenance panel.
-    // Checked server-side here so it can't be bypassed from the client —
-    // it stays blocked until the operator explicitly removes the ban.
+    // Operator can block a network (keyed by its public IP) from using one
+    // specific link, from the Disables & maintenance panel — forever, or for
+    // a set duration (banned.until, an epoch-ms timestamp). Checked server-side
+    // here so it can't be bypassed from the client.
     if (ip !== '?') {
       const ipKey = ip.replace(/[.:]/g, '_');
       try {
         const banRes = await fetch(`${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/linkBans/${encodeURIComponent(resolvedId)}/${ipKey}.json`, { signal: AbortSignal.timeout(1500) });
         const banned = banRes.ok ? await banRes.json() : null;
-        if (banned) {
+        if (banned && (!banned.until || banned.until > Date.now())) {
           fireServerAlert(
             'banned_ip_link_attempt',
             '🚫 Banned network tried a blocked link — Link: ' + resolvedId + ' | WS: ' + ws + ' | IP: ' + ip + ' | ' + (cf.city || '?') + ', ' + (cf.country || '?') + ' | ISP: ' + (cf.asOrganization || '?'),
