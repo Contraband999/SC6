@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.9.31
+// SC6 Redirect Tracker Worker — v2.9.32
 // Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.31';
+const SC6_VERSION = '2.9.32';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -274,6 +274,11 @@ function isSocialCrawler(ua) {
 function esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Page shown when a tracked link has expired or hit its click limit.
+function linkGoneHtml(msg) {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link Unavailable</title><style>*{margin:0;padding:0;box-sizing:border-box}body{background:#04040a;color:#ccc;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}.box{text-align:center;max-width:380px}.icon{font-size:2.8rem;margin-bottom:16px}.title{font-size:1.1rem;font-weight:700;color:#ff3333;margin-bottom:10px;letter-spacing:.04em}.msg{font-size:.82rem;color:#666;line-height:1.6}</style></head><body><div class="box"><div class="icon">⏳</div><div class="title">Link Unavailable</div><div class="msg">${esc(msg)}</div></div></body></html>`;
 }
 
 // Fetch YouTube title/author/thumbnail via oEmbed (no API key needed).
@@ -685,6 +690,17 @@ window.addEventListener('beforeunload',function(){ping(Math.round((Date.now()-_t
 
     if (!target) return new Response('Link expired', { status: 410 });
 
+    // ── Link expiry + click-limit (operator-set, checked server-side so it can't be bypassed) ──
+    if (linkData.expiresAt) {
+      const expTs = Date.parse(linkData.expiresAt);
+      if (!isNaN(expTs) && Date.now() > expTs) {
+        return new Response(linkGoneHtml('This link has expired.'), { status: 410, headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-store' } });
+      }
+    }
+    if (linkData.maxClicks && linkData.maxClicks > 0 && (linkData.clickCount || 0) >= linkData.maxClicks) {
+      return new Response(linkGoneHtml('This link has reached its click limit.'), { status: 410, headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+
     // ── Video link compatibility ──
     // If the target is a video (YouTube, Vimeo, TikTok, or a direct video file) AND
     // this request is a social / link-preview crawler, serve a rich video card
@@ -1031,6 +1047,20 @@ button:active{opacity:.8}
     } catch(e) {}
 
     ctx.waitUntil(writeExecLog(execEntry));
+
+    // ── Click-limit counter ──
+    // Best-effort increment (read-then-write; a race can under-count by one under
+    // heavy concurrent load, which is fine for an operator-set soft limit).
+    if (linkData.maxClicks && linkData.maxClicks > 0) {
+      ctx.waitUntil((async () => {
+        try {
+          const countUrl = `${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/redirectLinks/${encodeURIComponent(resolvedId)}/clickCount.json`;
+          const cRes = await fetch(countUrl);
+          const cur = cRes.ok ? (await cRes.json()) || 0 : 0;
+          await fetch(countUrl, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cur + 1) });
+        } catch (e) {}
+      })());
+    }
 
     // ── Media-player / URL-resolver compatibility ──
     // Players that turn a URL into a stream (yt-dlp-based resolvers, direct media

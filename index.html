@@ -1394,7 +1394,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.31</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.32</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -2825,7 +2825,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.31';
+var SC6_VERSION='2.9.32';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -7368,9 +7368,14 @@ function loadDevRedirectList(){
     // Purge expired button
     var purgeRBtn=document.getElementById('devRedirPurgeExpired');
     if(purgeRBtn){
-      var expiredRIds=keys.filter(function(k){var e=obj[k];return e&&e.expiresAt&&(new Date(e.expiresAt).getTime()<Date.now());});
+      var expiredRIds=keys.filter(function(k){
+        var e=obj[k];if(!e)return false;
+        var expired=e.expiresAt&&(new Date(e.expiresAt).getTime()<Date.now());
+        var depleted=e.maxClicks&&e.maxClicks>0&&(e.clickCount||0)>=e.maxClicks;
+        return expired||depleted;
+      });
       purgeRBtn.style.display=expiredRIds.length>0?'':'none';
-      purgeRBtn.textContent='🗑 Purge expired ('+expiredRIds.length+')';
+      purgeRBtn.textContent='🗑 Purge expired/depleted ('+expiredRIds.length+')';
       purgeRBtn._expiredIds=expiredRIds;
     }
     var sc=getSyncCode();
@@ -7393,6 +7398,12 @@ function loadDevRedirectList(){
         if(rdiff<=0){redirExpiryStr='Expired';redirExpiryOver=true;}
         else{var reh=Math.floor(rdiff/3600000);var rem=Math.floor((rdiff%3600000)/60000);redirExpiryStr='Exp: '+(reh>0?reh+'h ':'')+rem+'m';}
       }
+      var redirClickCount=e.clickCount||0;
+      var redirClickStr='';var redirClickOver=false;
+      if(e.maxClicks&&e.maxClicks>0){
+        redirClickOver=redirClickCount>=e.maxClicks;
+        redirClickStr=redirClickCount+' / '+e.maxClicks+(redirClickOver?' — limit reached':'');
+      }
       var note=e.note?e.note:'';
       var destIcon=getDestIcon(e.target||'');
       var redirIsNew=e.createdAt&&(Date.now()-new Date(e.createdAt).getTime()<86400000);
@@ -7403,6 +7414,7 @@ function loadDevRedirectList(){
         +'<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'
         +'<code style="font-size:.65rem;color:'+(redirExpiryOver?'#555':'#f5c800')+';background:rgba(255,200,0,.1);padding:1px 5px;border-radius:3px;word-break:break-all;flex:1">'+esc(url)+'</code>'
         +(e.expiresAt?' <span data-expiry-ms="'+(new Date(e.expiresAt).getTime())+'" style="font-size:.58rem;color:'+(redirExpiryOver?'#ff4444':'#555')+';border:1px solid '+(redirExpiryOver?'rgba(255,68,68,.35)':'rgba(255,255,255,.1)')+';border-radius:3px;padding:1px 5px">'+esc(redirExpiryStr)+'</span>':'')
+        +(redirClickStr?' <span style="font-size:.58rem;color:'+(redirClickOver?'#ff4444':'#555')+';border:1px solid '+(redirClickOver?'rgba(255,68,68,.35)':'rgba(255,255,255,.1)')+';border-radius:3px;padding:1px 5px">🔢 '+esc(redirClickStr)+'</span>':'')
         +'<button class="btn-sm" style="font-size:.65rem;padding:2px 7px" data-redir-copy="'+esc(url)+'">Copy</button>'
         +'<a href="'+esc(e.target||'')+'" target="_blank" rel="noopener" class="btn-sm" style="font-size:.65rem;padding:2px 7px;text-decoration:none;color:inherit" title="Open destination">↗</a>'
         +'<span id="devrdiractive-'+esc(id)+'" style="display:none;font-size:.58rem;color:#ff3333;border:1px solid rgba(192,0,14,.3);border-radius:10px;padding:1px 6px;animation:hitpulse 2s infinite">🟢 active</span>'
@@ -7432,6 +7444,11 @@ function loadDevRedirectList(){
         +'<option value="168">7 days</option>'
         +'<option value="remove">Remove expiry</option>'
         +'</select>'
+        +'</div>'
+        +'<div style="display:flex;gap:5px;margin-top:4px;align-items:center">'
+        +'<span style="font-size:.58rem;color:#555;white-space:nowrap;flex-shrink:0">🔢 Max clicks</span>'
+        +'<input type="number" min="1" step="1" class="redir-maxclicks-input" data-redir-maxclicks-id="'+esc(id)+'" placeholder="Unlimited" value="'+(e.maxClicks?esc(e.maxClicks):'')+'" style="flex:1;font-size:.6rem;padding:3px 7px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:5px;color:#aaa;outline:none">'
+        +'<button class="btn-sm redir-maxclicks-save" data-redir-maxclicks-id="'+esc(id)+'" style="font-size:.62rem;padding:2px 7px">Set</button>'
         +'</div>'
         +'<ul class="devlist" id="devrhits-'+esc(id)+'" style="display:none;margin-top:5px"></ul>'
         +'</li>';
@@ -7689,19 +7706,48 @@ function loadDevRedirectList(){
         }
       });
     });
-    // Purge expired redirect links
+    // Max-clicks quick-set for redirect links
+    list.querySelectorAll('.redir-maxclicks-save').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var id=btn.getAttribute('data-redir-maxclicks-id');
+        var inp=list.querySelector('.redir-maxclicks-input[data-redir-maxclicks-id="'+id+'"]');
+        var raw=(inp.value||'').trim();
+        var url=fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLinks/'+id+'/maxClicks');
+        btn.disabled=true;
+        if(!raw){
+          fetch(url,{method:'DELETE'})
+            .then(function(){exLog('Redirect click-limit removed','ID: '+id,'dev '+_currentDevCode,true);loadDevRedirectList();})
+            .catch(function(){btn.textContent='!';btn.disabled=false;});
+        } else {
+          var n=parseInt(raw,10);
+          if(!n||n<1){alert('Enter a whole number of 1 or more, or leave it blank for unlimited.');btn.disabled=false;return;}
+          fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(n)})
+            .then(function(){exLog('Redirect click-limit set',id+' → '+n,'dev '+_currentDevCode,true);loadDevRedirectList();})
+            .catch(function(){btn.textContent='!';btn.disabled=false;});
+        }
+      });
+    });
+    list.querySelectorAll('.redir-maxclicks-input').forEach(function(inp){
+      inp.addEventListener('keydown',function(e){
+        if(e.key!=='Enter')return;
+        var id=inp.getAttribute('data-redir-maxclicks-id');
+        var btn=list.querySelector('.redir-maxclicks-save[data-redir-maxclicks-id="'+id+'"]');
+        if(btn)btn.click();
+      });
+    });
+    // Purge expired / depleted redirect links
     var purgeRBtnH=document.getElementById('devRedirPurgeExpired');
     if(purgeRBtnH){
       purgeRBtnH.onclick=null;
       purgeRBtnH.addEventListener('click',function(){
         var ids=this._expiredIds||[];
-        if(!ids.length){alert('No expired links found.');return;}
-        if(!confirm('Delete '+ids.length+' expired redirect link'+(ids.length===1?'':'s')+'?\n\nThis cannot be undone.'))return;
+        if(!ids.length){alert('No expired or depleted links found.');return;}
+        if(!confirm('Delete '+ids.length+' expired/depleted redirect link'+(ids.length===1?'':'s')+'?\n\nThis cannot be undone.'))return;
         var sc=getSyncCode();var done=0;var btn=this;
         btn.textContent='Deleting…';btn.disabled=true;
         ids.forEach(function(id){
           fetch(fbUrl('_sc6/workspaces/'+sc+'/redirectLinks/'+id),{method:'DELETE'})
-            .then(function(){done++;if(done===ids.length){exLog('Expired redirect links purged',ids.length+' links deleted','dev '+_currentDevCode,true);loadDevRedirectList();}})
+            .then(function(){done++;if(done===ids.length){exLog('Expired/depleted redirect links purged',ids.length+' links deleted','dev '+_currentDevCode,true);loadDevRedirectList();}})
             .catch(function(){done++;if(done===ids.length)loadDevRedirectList();});
         });
       });
