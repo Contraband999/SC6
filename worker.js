@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.9.35
+// SC6 Redirect Tracker Worker — v2.9.36
 // Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.35';
+const SC6_VERSION = '2.9.36';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -65,6 +65,46 @@ function fireServerAlert(actionKey, detail, ctx) {
         }
       }
     } catch (e) { /* alert failures shouldn't break the redirect */ }
+  })();
+  if (ctx && ctx.waitUntil) ctx.waitUntil(task);
+  return task;
+}
+
+// Sign a webhook body with HMAC-SHA256, hex-encoded (same scheme GitHub/Stripe
+// use), so a receiver with the shared secret can verify the payload is genuine.
+async function hmacHex(secret, body) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
+  return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Reads _sc6/webhooks and POSTs a JSON event payload to every webhook
+// subscribed to actionKey. Generic integration point (Zapier, a Discord bot,
+// your own server, anything that accepts a POST) — separate from the
+// email/Discord alert system above, which is for human-readable notices.
+// Runs via ctx.waitUntil; failures never break the request that triggered it.
+function fireServerWebhooks(actionKey, detail, data, ctx) {
+  const task = (async () => {
+    try {
+      const res = await fetch(`${FIREBASE}/_sc6/webhooks.json`);
+      if (!res.ok) return;
+      const d = await res.json();
+      if (!d || typeof d !== 'object') return;
+      const hooks = Array.isArray(d) ? d : Object.values(d);
+      const now = new Date().toISOString();
+      for (const h of hooks) {
+        if (!h || !h.url || !Array.isArray(h.events)) continue;
+        if (h.enabled === false) continue;
+        if (h.events.indexOf(actionKey) < 0) continue;
+        const payload = { event: actionKey, timestamp: now, detail, data: data || {} };
+        const body = JSON.stringify(payload);
+        const headers = { 'Content-Type': 'application/json' };
+        if (h.secret) {
+          try { headers['X-SC6-Signature'] = 'sha256=' + (await hmacHex(h.secret, body)); } catch (e) {}
+        }
+        await fetch(h.url, { method: 'POST', headers, body }).catch(() => {});
+      }
+    } catch (e) { /* webhook failures shouldn't break the redirect */ }
   })();
   if (ctx && ctx.waitUntil) ctx.waitUntil(task);
   return task;
@@ -825,6 +865,7 @@ ${twPlayer}
               body: JSON.stringify({ ip, count, windowSeconds: Math.round(windowMs / 1000), flaggedAt: now, linkId: resolvedId, ws, city: cf.city || '?', country: cf.country || '?', isp: cf.asOrganization || '?' })
             }).catch(() => {}));
             fireServerAlert('bursty_ip_flagged', flagDetail, ctx);
+            fireServerWebhooks('bursty_ip_flagged', flagDetail, { ip, count, windowSeconds: Math.round(windowMs / 1000), linkId: resolvedId, ws }, ctx);
             ctx.waitUntil(writeExecLog({ time: new Date(now).toISOString(), t: new Date(now).toISOString(), action: '⚡ Bursty IP auto-flagged', detail: flagDetail, who: 'visitor', tag: '?' }));
           }
         }
@@ -842,11 +883,9 @@ ${twPlayer}
         const banRes = await fetch(`${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/linkBans/${encodeURIComponent(resolvedId)}/${ipKey}.json`, { signal: AbortSignal.timeout(1500) });
         const banned = banRes.ok ? await banRes.json() : null;
         if (banned && (!banned.until || banned.until > Date.now())) {
-          fireServerAlert(
-            'banned_ip_link_attempt',
-            '🚫 Banned network tried a blocked link — Link: ' + resolvedId + ' | WS: ' + ws + ' | IP: ' + ip + ' | ' + (cf.city || '?') + ', ' + (cf.country || '?') + ' | ISP: ' + (cf.asOrganization || '?'),
-            ctx
-          );
+          const banAttemptDetail = '🚫 Banned network tried a blocked link — Link: ' + resolvedId + ' | WS: ' + ws + ' | IP: ' + ip + ' | ' + (cf.city || '?') + ', ' + (cf.country || '?') + ' | ISP: ' + (cf.asOrganization || '?');
+          fireServerAlert('banned_ip_link_attempt', banAttemptDetail, ctx);
+          fireServerWebhooks('banned_ip_link_attempt', banAttemptDetail, { ip, linkId: resolvedId, ws, city: cf.city || '?', country: cf.country || '?' }, ctx);
           return new Response('This link is no longer available on your network.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
         }
       } catch (e) { /* ban lookup failing shouldn't break ordinary redirects */ }
@@ -1102,6 +1141,20 @@ button:active{opacity:.8}
     } catch(e) {}
 
     ctx.waitUntil(writeExecLog(execEntry));
+
+    // ── Redirect-hit alert + webhook (opt-in — off by default, since this fires
+    // on every single hit and can be noisy on a busy link; the operator has to
+    // explicitly subscribe a rule to 'redirect_hit' for it to do anything). ──
+    {
+      const hitDetail = '➡️ Redirect hit — Link: ' + resolvedId + ' | WS: ' + ws + ' | IP: ' + ip + ' | ' + city + ', ' + country + ' | ' + (entry.device || '?') + '/' + (entry.os || '?') + '/' + (entry.browser || '?');
+      fireServerAlert('redirect_hit', hitDetail, ctx);
+      fireServerWebhooks('redirect_hit', hitDetail, {
+        ip, country, city, region, linkId: resolvedId, ws,
+        os: entry.os, browser: entry.browser, device: entry.device,
+        referer: entry.referer, refSource: entry.refSource, param: entry.param,
+        time: entry.time
+      }, ctx);
+    }
 
     // ── Click-limit counter ──
     // Best-effort increment (read-then-write; a race can under-count by one under

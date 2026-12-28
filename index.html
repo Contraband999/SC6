@@ -335,6 +335,15 @@ section .sec-body{padding:14px 16px}
 .an-break-top span:last-child{color:#888;flex:0 0 auto}
 .an-break-track{height:5px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden}
 .an-break-fill{height:100%;background:linear-gradient(90deg,#f5c800,#ff9d00);border-radius:3px}
+.an-livefeed{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-top:4px}
+.an-live-row{display:flex;align-items:center;gap:8px;font-size:.66rem;color:#aaa;padding:5px 7px;background:rgba(255,255,255,.03);border-radius:6px;border-left:2px solid transparent}
+.an-live-row.an-live-new{animation:anLiveFlash 1.8s ease-out}
+@keyframes anLiveFlash{0%{background:rgba(245,200,0,.22);border-left-color:#f5c800}100%{background:rgba(255,255,255,.03);border-left-color:transparent}}
+.an-live-time{flex:0 0 auto;color:#666;font-variant-numeric:tabular-nums}
+.an-live-main{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ccc}
+#anLiveDot.an-paused{background:#666;box-shadow:none;animation:none}
+#anLiveDot{animation:anLivePulse 1.6s ease-in-out infinite}
+@keyframes anLivePulse{0%,100%{opacity:1}50%{opacity:.35}}
 #panicCard.panic-active{border-color:rgba(255,50,50,.75);animation:panicPulse 1.8s ease-in-out infinite}
 #panicCard .dis-status.panic-on{color:#ff4444;font-weight:800;letter-spacing:.02em}
 #panicBtn.panic-on{background:#ff2020;border-color:#ff2020;color:#fff}
@@ -1394,7 +1403,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.35</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.36</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1879,6 +1888,15 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
     <div id="analyticsLoading" class="note" style="margin:10px 0 0">Loading…</div>
   </div>
 
+  <div class="dis-card">
+    <div class="dis-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <span><span id="anLiveDot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#4caf50;margin-right:6px;box-shadow:0 0 6px #4caf50"></span>Live feed</span>
+      <button class="btn-sm" id="anLiveToggle" style="font-size:.6rem">Pause</button>
+    </div>
+    <p class="note" style="margin:0 0 6px">Newest hits as they land (auto-updates every few seconds while this panel is open).</p>
+    <div id="anLiveFeed" class="an-livefeed"></div>
+  </div>
+
   <div id="analyticsBody" style="display:none">
     <div class="an-stats-row">
       <div class="an-stat"><div class="an-stat-num" id="anStatHits">0</div><div class="an-stat-label">Hits</div></div>
@@ -1921,6 +1939,44 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
   </div>
 </div>
 
+<div class="panel-view" id="webhooksView">
+  <button class="panel-back" id="webhooksBack">‹ Back</button>
+  <div class="dis-head">
+    <h3>Integrations</h3>
+    <p class="note" style="margin:4px 0 0">POST a JSON event to any URL you choose, whenever something happens — your own server, a Discord bot, Zapier, anything. Separate from the email/Discord alerts above.</p>
+  </div>
+
+  <div class="dis-card">
+    <div class="dis-title">Add a webhook</div>
+    <div class="dis-controls">
+      <input type="url" id="whUrl" maxlength="500" placeholder="https://your-server.com/sc6-hook" class="dis-input" style="flex:1 1 220px">
+    </div>
+    <div class="dis-controls" style="margin-top:6px">
+      <input type="text" id="whSecret" maxlength="200" placeholder="Shared secret (optional — signs the payload)" class="dis-input" style="flex:1 1 220px">
+    </div>
+    <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px" id="whEvents">
+      <label style="display:flex;align-items:center;gap:7px;font-size:.72rem;cursor:pointer"><input type="checkbox" class="wh-evt-chk" value="redirect_hit">➡️ Every redirect hit (high volume)</label>
+      <label style="display:flex;align-items:center;gap:7px;font-size:.72rem;cursor:pointer"><input type="checkbox" class="wh-evt-chk" value="banned_ip_link_attempt">🚫 Banned network tried a blocked link</label>
+      <label style="display:flex;align-items:center;gap:7px;font-size:.72rem;cursor:pointer"><input type="checkbox" class="wh-evt-chk" value="banned_ip_panel_attempt">🚫 Banned network tried to open the panel</label>
+      <label style="display:flex;align-items:center;gap:7px;font-size:.72rem;cursor:pointer"><input type="checkbox" class="wh-evt-chk" value="panel_network_blocked">🌐 Network blocked from the panels</label>
+      <label style="display:flex;align-items:center;gap:7px;font-size:.72rem;cursor:pointer"><input type="checkbox" class="wh-evt-chk" value="link_network_blocked">🌐 Network blocked from a link</label>
+      <label style="display:flex;align-items:center;gap:7px;font-size:.72rem;cursor:pointer"><input type="checkbox" class="wh-evt-chk" value="bursty_ip_flagged">⚡ Bursty network auto-flagged</label>
+      <label style="display:flex;align-items:center;gap:7px;font-size:.72rem;cursor:pointer"><input type="checkbox" class="wh-evt-chk" value="panic_lockdown">🚨 Emergency lockdown activated / lifted</label>
+    </div>
+    <div class="dis-controls" style="margin-top:8px">
+      <button class="btn-sm" id="whAdd" style="font-weight:600">Add webhook</button>
+    </div>
+  </div>
+
+  <div class="dis-card">
+    <div class="dis-title">Configured webhooks</div>
+    <div id="whList" style="margin-top:4px"></div>
+    <div class="dis-controls" style="margin-top:8px">
+      <button class="btn-sm" id="whRefresh" style="font-size:.65rem">Refresh</button>
+    </div>
+  </div>
+</div>
+
 <div class="panel-view" id="opView">
   <button class="panel-back" id="opBack">‹ Back</button>
 
@@ -1940,6 +1996,7 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
   <button class="home-btn" id="btnDisables" style="width:100%;margin:0 0 14px"><span>Disables &amp; maintenance</span><span class="home-btn-arrow">›</span></button>
   <button class="home-btn" id="btnNetworkBans" style="width:100%;margin:0 0 14px"><span>Network bans</span><span class="home-btn-arrow">›</span></button>
   <button class="home-btn" id="btnAnalytics" style="width:100%;margin:0 0 14px"><span>Analytics</span><span class="home-btn-arrow">›</span></button>
+  <button class="home-btn" id="btnWebhooks" style="width:100%;margin:0 0 14px"><span>Integrations</span><span class="home-btn-arrow">›</span></button>
 
     <!-- Op session banner -->
     <div style="display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(192,0,14,.09) 0%,rgba(192,0,14,.04) 100%);border:1px solid rgba(192,0,14,.28);border-radius:12px;padding:10px 14px;margin-bottom:14px;box-shadow:0 0 20px rgba(192,0,14,.07),inset 0 1px 0 rgba(255,0,0,.07)">
@@ -2549,7 +2606,7 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
               <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="error_link_created"> Error link generated</label>
               <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="dev_panel_opened"> Dev panel opened</label>
               <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="trap_hit"> Trap / error link hit</label>
-              <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="redirect_hit"> Redirect / tracker hit</label>
+              <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="redirect_hit"> Redirect / tracker hit (every hit — high volume on busy links)</label>
               <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="message_sent"> Dev message sent</label>
               <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="operator_panel_opened"> Operator panel opened</label>
               <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="brute_force_attempt"> 🚨 Brute-force attempt (5 wrong logins from same source)</label>
@@ -2562,6 +2619,7 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
               <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="panel_network_blocked"> 🌐 Network blocked from the panels (operator action)</label>
               <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="link_network_blocked"> 🌐 Network blocked from a link (operator action)</label>
               <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="bursty_ip_flagged"> ⚡ Bursty network auto-flagged (rate-based)</label>
+              <label style="display:flex;align-items:center;gap:7px;font-size:.75rem;cursor:pointer"><input type="checkbox" class="op-alert-chk" value="panic_lockdown"> 🚨 Emergency lockdown activated / lifted</label>
             </div>
             <div class="row" style="margin-top:8px">
               <button class="btn-sm" id="opGlobalAlertAdd" style="font-weight:600">Add alert rule</button>
@@ -2851,7 +2909,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.35';
+var SC6_VERSION='2.9.36';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -3845,7 +3903,7 @@ function logOpAccess(which){
 function show(id){
   var home=document.getElementById('home');
   home.style.display='none';
-  ['devView','opView','disablesView','networkBansView','analyticsView'].forEach(function(v){document.getElementById(v).classList.remove('open')});
+  ['devView','opView','disablesView','networkBansView','analyticsView','webhooksView'].forEach(function(v){document.getElementById(v).classList.remove('open')});
   if(id){document.getElementById(id).classList.add('open');}
   else{home.style.display='flex';home.style.animation='none';home.offsetHeight;home.style.animation='';if(typeof eResize==='function')eResize();}
 }
@@ -5529,6 +5587,7 @@ function panicLockDownAll(reason){
   });
   Promise.all(jobs).then(function(){
     exLog('🚨 Emergency lockdown activated',r,'operator');
+    if(typeof fireGlobalAlerts==='function')fireGlobalAlerts('panic_lockdown','operator','🚨 Emergency lockdown ACTIVATED — '+r,'operator');
     document.getElementById('panicReason').value='';
     refreshPanic();refreshOpMaint();refreshOpLock();refreshDisables();
     if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();
@@ -5548,6 +5607,7 @@ function panicStandDown(){
   });
   Promise.all(jobs).then(function(){
     exLog('✅ Emergency lockdown lifted','','operator');
+    if(typeof fireGlobalAlerts==='function')fireGlobalAlerts('panic_lockdown','operator','✅ Emergency lockdown LIFTED','operator');
     refreshPanic();refreshOpMaint();refreshOpLock();refreshDisables();
     if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();
     if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();
@@ -5901,8 +5961,158 @@ document.getElementById('analyticsExportCsv').addEventListener('click',function(
   setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
   if(typeof exLog==='function')exLog('📊 Analytics CSV exported',rows.length+' hit(s) — WS: '+getOpWs(),'operator');
 });
-document.getElementById('btnAnalytics').addEventListener('click',function(){show('analyticsView');refreshAnalytics();});
-document.getElementById('analyticsBack').addEventListener('click',function(){show('opView');});
+document.getElementById('btnAnalytics').addEventListener('click',function(){show('analyticsView');refreshAnalytics();_anLiveStart();});
+document.getElementById('analyticsBack').addEventListener('click',function(){show('opView');_anLiveStop();});
+
+// ── Live hit feed (Analytics) ──
+var _anLiveTimer=null,_anLivePaused=false,_anLiveSeen={};
+function _anLiveStart(){
+  _anLiveStop(); // clear any previous interval first — never stack timers
+  _anLiveSeen={};
+  refreshLiveFeed();
+  _anLiveTimer=setInterval(function(){ if(!_anLivePaused)refreshLiveFeed(); },6000);
+}
+function _anLiveStop(){
+  if(_anLiveTimer){clearInterval(_anLiveTimer);_anLiveTimer=null;}
+}
+function _anTimeAgo(ms){
+  var s=Math.max(0,Math.round((Date.now()-ms)/1000));
+  if(s<5)return'just now';
+  if(s<60)return s+'s ago';
+  var m=Math.floor(s/60);if(m<60)return m+'m ago';
+  var h=Math.floor(m/60);return h+'h ago';
+}
+function refreshLiveFeed(){
+  var ws=getOpWs();
+  var linkFilter=(document.getElementById('analyticsLinkFilter')||{}).value||'';
+  fetch(FIREBASE_BASE+'_sc6/workspaces/'+encodeURIComponent(ws)+'/redirectLogs.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(data){
+    var feed=document.getElementById('anLiveFeed');
+    if(!feed)return;
+    var rows=[];
+    if(data&&typeof data==='object'){
+      Object.keys(data).forEach(function(linkId){
+        if(linkFilter&&linkId!==linkFilter)return;
+        var hits=data[linkId]||{};
+        Object.keys(hits).forEach(function(key){
+          var e=hits[key]||{};
+          var t=Date.parse(e.time);
+          if(isNaN(t))return;
+          rows.push({key:linkId+'|'+key,t:t,linkId:linkId,ip:e.ip||'?',city:e.city||'?',country:e.country||'?',device:e.device||'?',os:e.os||'?',browser:e.browser||'?'});
+        });
+      });
+    }
+    rows.sort(function(a,b){return b.t-a.t;});
+    rows=rows.slice(0,15);
+    if(!rows.length){feed.innerHTML='<p class="note" style="margin:0">No hits yet.</p>';return;}
+    var seenNow={};
+    feed.innerHTML=rows.map(function(r){
+      seenNow[r.key]=true;
+      var isNew=!_anLiveSeen[r.key];
+      var main=esc(r.linkId)+' — '+esc(r.ip)+' · '+esc(r.city)+', '+esc(r.country)+' · '+esc(r.device)+'/'+esc(r.os)+'/'+esc(r.browser);
+      return '<div class="an-live-row'+(isNew?' an-live-new':'')+'"><span class="an-live-time">'+_anTimeAgo(r.t)+'</span><span class="an-live-main" title="'+main+'">'+main+'</span></div>';
+    }).join('');
+    _anLiveSeen=seenNow;
+  });
+}
+document.getElementById('anLiveToggle').addEventListener('click',function(){
+  _anLivePaused=!_anLivePaused;
+  this.textContent=_anLivePaused?'Resume':'Pause';
+  var dot=document.getElementById('anLiveDot');
+  if(dot)dot.classList.toggle('an-paused',_anLivePaused);
+});
+
+// ── Integrations (outgoing webhooks) ──
+function webhooksUrl(){return fbUrl('_sc6/webhooks')}
+function loadWebhooks(){
+  var ul=document.getElementById('whList');
+  if(!ul)return;
+  fetch(webhooksUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
+    if(!d||typeof d!=='object'){ul.innerHTML='<p class="note" style="margin:0">No webhooks configured.</p>';return;}
+    var arr=Array.isArray(d)?d:Object.values(d);
+    if(!arr.length){ul.innerHTML='<p class="note" style="margin:0">No webhooks configured.</p>';return;}
+    ul.innerHTML=arr.map(function(h,i){
+      if(!h)return'';
+      var evts=(h.events||[]).map(function(e){return (whEventLabels[e]||e);}).join(', ');
+      var paused=h.enabled===false;
+      return '<div style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,.07)">'
+        +'<div style="display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap">'
+        +'<div style="flex:1;min-width:0">'
+        +'<div style="font-size:.7rem;color:#ccc;word-break:break-all">'+esc(h.url||'?')+(h.secret?' <span style="color:#888;font-size:.6rem">🔒 signed</span>':'')+(paused?' <span style="color:#ff6b6b;font-size:.6rem">· paused</span>':'')+'</div>'
+        +'<div style="font-size:.6rem;color:#888;margin-top:2px">'+esc(evts||'no events selected')+'</div>'
+        +'</div>'
+        +'<button class="btn-sm" data-wh-test="'+i+'" style="font-size:.62rem">Test</button>'
+        +'<button class="btn-sm" data-wh-toggle="'+i+'" style="font-size:.62rem">'+(paused?'Enable':'Pause')+'</button>'
+        +'<button class="btn-sm" data-wh-del="'+i+'" style="font-size:.62rem;color:#ff6b6b">Delete</button>'
+        +'</div></div>';
+    }).join('');
+    ul.querySelectorAll('[data-wh-del]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var idx=parseInt(btn.getAttribute('data-wh-del'),10);
+        if(!confirm('Delete this webhook?'))return;
+        arr.splice(idx,1);
+        fetch(webhooksUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(arr)}).then(function(){
+          exLog('Webhook removed','',"operator",true);loadWebhooks();
+        });
+      });
+    });
+    ul.querySelectorAll('[data-wh-toggle]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var idx=parseInt(btn.getAttribute('data-wh-toggle'),10);
+        arr[idx].enabled=arr[idx].enabled===false?true:false;
+        fetch(webhooksUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(arr)}).then(function(){
+          exLog('Webhook '+(arr[idx].enabled?'enabled':'paused'),esc(arr[idx].url||''),'operator',true);loadWebhooks();
+        });
+      });
+    });
+    ul.querySelectorAll('[data-wh-test]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var idx=parseInt(btn.getAttribute('data-wh-test'),10);
+        var h=arr[idx];
+        if(!h||!h.url)return;
+        btn.textContent='…';
+        var payload={event:'test_ping',timestamp:new Date().toISOString(),detail:'Test ping from the SC6 operator panel',data:{}};
+        var body=JSON.stringify(payload);
+        var send=function(sig){
+          var headers={'Content-Type':'application/json'};
+          if(sig)headers['X-SC6-Signature']='sha256='+sig;
+          fetch(h.url,{method:'POST',mode:'no-cors',headers:headers,body:body}).then(function(){btn.textContent='Sent ✓';setTimeout(function(){btn.textContent='Test';},1500);}).catch(function(){btn.textContent='Failed';setTimeout(function(){btn.textContent='Test';},1500);});
+        };
+        if(h.secret)_sc6HmacHex(h.secret,body).then(send);else send(null);
+      });
+    });
+  });
+}
+var whEventLabels={
+  redirect_hit:'Every redirect hit',
+  banned_ip_link_attempt:'Banned → blocked link',
+  banned_ip_panel_attempt:'Banned → panel attempt',
+  panel_network_blocked:'Panel network blocked',
+  link_network_blocked:'Link network blocked',
+  bursty_ip_flagged:'Bursty network flagged',
+  panic_lockdown:'Emergency lockdown'
+};
+document.getElementById('whAdd').addEventListener('click',function(){
+  var url=document.getElementById('whUrl').value.trim();
+  var secret=document.getElementById('whSecret').value.trim();
+  var events=[].slice.call(document.querySelectorAll('.wh-evt-chk:checked')).map(function(c){return c.value;});
+  if(!url){alert('Enter a webhook URL.');return;}
+  if(!/^https:\/\//.test(url)){alert('Webhook URL must start with https://');return;}
+  if(!events.length){alert('Select at least one event to send.');return;}
+  fetch(webhooksUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
+    var arr=Array.isArray(d)?d:(d&&typeof d==='object'?Object.values(d):[]);
+    arr.push({url:url,secret:secret||'',events:events,enabled:true});
+    fetch(webhooksUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(arr)}).then(function(){
+      document.getElementById('whUrl').value='';
+      document.getElementById('whSecret').value='';
+      document.querySelectorAll('.wh-evt-chk').forEach(function(c){c.checked=false;});
+      loadWebhooks();
+      exLog('Webhook added',url,'operator',true);
+    });
+  });
+});
+document.getElementById('whRefresh').addEventListener('click',loadWebhooks);
+document.getElementById('btnWebhooks').addEventListener('click',function(){show('webhooksView');loadWebhooks();});
+document.getElementById('webhooksBack').addEventListener('click',function(){show('opView');});
 buildDisableRows();refreshOpMaint();refreshDisables();refreshOpUpdates();
 setInterval(function(){refreshOpMaint();refreshDisables();},30000);
 
@@ -8349,8 +8559,45 @@ function sc6SendDiscord(webhookUrl,title,message,color){
   }).catch(function(){});
 }
 
+// ── Generic outgoing webhooks (Integrations panel) ──
+// Separate from the human-readable email/Discord alert system below — this
+// POSTs a machine-readable JSON event to any URL the operator configures
+// (Zapier, a Discord bot, their own server, anything). Signed with HMAC-SHA256
+// when a shared secret is set (X-SC6-Signature header, same scheme as GitHub/
+// Stripe webhooks), so the receiver can verify the payload is genuine.
+// Browser-fired, so uses mode:'no-cors' — it sends fine even when the receiving
+// endpoint has no CORS headers, we just can't read a response back (fire-and-forget).
+async function _sc6HmacHex(secret,body){
+  try{
+    var key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    var sig=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(body));
+    return Array.from(new Uint8Array(sig)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+  }catch(e){return null;}
+}
+function fireWebhooks(actionKey,detail,data){
+  fetch(fbUrl('_sc6/webhooks')).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
+    if(!d||typeof d!=='object')return;
+    var hooks=Array.isArray(d)?d:Object.values(d);
+    var now=new Date().toISOString();
+    hooks.forEach(function(h){
+      if(!h||!h.url||!h.events)return;
+      if(h.enabled===false)return;
+      if(h.events.indexOf(actionKey)<0)return;
+      var payload={event:actionKey,timestamp:now,detail:detail,data:data||{}};
+      var body=JSON.stringify(payload);
+      var send=function(sig){
+        var headers={'Content-Type':'application/json'};
+        if(sig)headers['X-SC6-Signature']='sha256='+sig;
+        fetch(h.url,{method:'POST',mode:'no-cors',headers:headers,body:body}).catch(function(){});
+      };
+      if(h.secret)_sc6HmacHex(h.secret,body).then(send);else send(null);
+    });
+  });
+}
+
 // ── Fire global action alerts ──
 function fireGlobalAlerts(actionKey,code,detail,from){
+  fireWebhooks(actionKey,detail,{code:code,from:from||''});
   fetch(fbUrl('_sc6/globalAlerts')).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
     if(!d||typeof d!=='object')return;
     var alerts=Array.isArray(d)?d:Object.values(d);
@@ -8730,7 +8977,8 @@ function loadGlobalAlerts(){
       banned_ip_panel_attempt:'🚫 Banned network tried to open the panel',
       panel_network_blocked:'🌐 Network blocked from the panels',
       link_network_blocked:'🌐 Network blocked from a link',
-      bursty_ip_flagged:'⚡ Bursty network auto-flagged'
+      bursty_ip_flagged:'⚡ Bursty network auto-flagged',
+      panic_lockdown:'🚨 Emergency lockdown'
     };
     ul.innerHTML=arr.map(function(a,i){
       var acts=(a.actions||[]).map(function(k){return actionLabels[k]||k;}).join(', ');
