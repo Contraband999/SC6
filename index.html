@@ -1394,7 +1394,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.34</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.35</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1426,9 +1426,15 @@ document.addEventListener('DOMContentLoaded',function(){
 <div id="scQrModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:20px">
   <div style="background:#140406;border:1px solid rgba(255,200,0,.25);border-radius:14px;padding:18px 18px 16px;max-width:320px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)">
     <div style="font-size:.62rem;color:#f5c800;font-weight:700;letter-spacing:.08em;margin-bottom:12px">QR CODE</div>
-    <div id="scQrBox" style="background:#fff;padding:12px;border-radius:10px;display:inline-block;line-height:0"></div>
+    <div id="scQrBox" style="background:#fff;padding:12px;border-radius:10px;display:inline-block;line-height:0;position:relative"></div>
     <div id="scQrLink" style="font-size:.6rem;color:#888;word-break:break-all;line-height:1.4;margin:12px 4px 0"></div>
-    <div style="display:flex;gap:7px;margin-top:14px">
+    <div style="display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;flex-wrap:wrap">
+      <label style="display:flex;align-items:center;gap:5px;font-size:.6rem;color:#888;cursor:pointer">Color<input type="color" id="scQrColorDark" value="#000000" style="width:22px;height:22px;padding:0;border:1px solid rgba(255,255,255,.2);border-radius:5px;background:none;cursor:pointer"></label>
+      <label style="display:flex;align-items:center;gap:5px;font-size:.6rem;color:#888;cursor:pointer">BG<input type="color" id="scQrColorLight" value="#ffffff" style="width:22px;height:22px;padding:0;border:1px solid rgba(255,255,255,.2);border-radius:5px;background:none;cursor:pointer"></label>
+      <label class="btn-sm" style="font-size:.6rem;cursor:pointer">Logo<input type="file" id="scQrLogoInput" accept="image/*" style="display:none"></label>
+      <button class="btn-sm" id="scQrReset" style="font-size:.6rem">Reset style</button>
+    </div>
+    <div style="display:flex;gap:7px;margin-top:12px">
       <a id="scQrDownload" href="#" download="sc6-qr.png" class="btn-sm" style="flex:1;text-decoration:none;text-align:center;font-size:.7rem">Download PNG</a>
       <button class="btn-sm" id="scQrClose" style="flex:1;font-size:.7rem">Close</button>
     </div>
@@ -2845,7 +2851,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.34';
+var SC6_VERSION='2.9.35';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -7870,19 +7876,78 @@ document.getElementById('devConvertCopy').addEventListener('click',function(){
   this.textContent='✓ Copied';setTimeout(function(){document.getElementById('devConvertCopy').textContent='Copy link';},1500);
 });
 // ── QR creator (client-side; nothing leaves the page) ──
+// Styling (recolor + center logo) persists across opens via localStorage, scoped
+// to this device/browser only — it's a display preference, nothing sensitive.
+var _scQrLink='';
+function _scQrLoadStyle(){
+  try{
+    var raw=localStorage.getItem('sc6_qr_style');
+    if(raw){var s=JSON.parse(raw);return {colorDark:s.colorDark||'#000000',colorLight:s.colorLight||'#ffffff',logo:s.logo||null};}
+  }catch(e){}
+  return {colorDark:'#000000',colorLight:'#ffffff',logo:null};
+}
+function _scQrSaveStyle(s){
+  try{localStorage.setItem('sc6_qr_style',JSON.stringify(s));}catch(e){/* storage full/unavailable — style just won't persist */}
+}
+var _scQrStyle=_scQrLoadStyle();
+function _scQrDrawLogo(canvas){
+  if(!_scQrStyle.logo||!canvas)return;
+  var ctx2d=canvas.getContext('2d');
+  var img=new Image();
+  img.onload=function(){
+    var size=canvas.width*0.22;
+    var x=(canvas.width-size)/2,y=(canvas.height-size)/2;
+    var pad=size*0.14;
+    // White rounded backdrop so the logo doesn't break scannability against a dark QR color
+    ctx2d.save();
+    ctx2d.fillStyle=_scQrStyle.colorLight||'#fff';
+    var r=8,bx=x-pad,by=y-pad,bw=size+pad*2,bh=size+pad*2;
+    ctx2d.beginPath();
+    ctx2d.moveTo(bx+r,by);
+    ctx2d.arcTo(bx+bw,by,bx+bw,by+bh,r);
+    ctx2d.arcTo(bx+bw,by+bh,bx,by+bh,r);
+    ctx2d.arcTo(bx,by+bh,bx,by,r);
+    ctx2d.arcTo(bx,by,bx+bw,by,r);
+    ctx2d.closePath();ctx2d.fill();
+    ctx2d.drawImage(img,x,y,size,size);
+    ctx2d.restore();
+    var dl=document.getElementById('scQrDownload');
+    if(dl){try{dl.href=canvas.toDataURL('image/png');}catch(e){}}
+  };
+  img.src=_scQrStyle.logo;
+}
+function _scQrSyncControls(){
+  var cd=document.getElementById('scQrColorDark'),cl=document.getElementById('scQrColorLight');
+  if(cd)cd.value=_scQrStyle.colorDark;
+  if(cl)cl.value=_scQrStyle.colorLight;
+}
 function scShowQR(link){
   link=(link||'').trim();
   if(!link){alert('Paste or generate a link first.');return;}
   if(typeof QRCode==='undefined'){alert('QR library did not load — check your connection and try again.');return;}
+  _scQrLink=link;
   var box=document.getElementById('scQrBox');
   box.innerHTML='';
-  try{ new QRCode(box,{text:link,width:240,height:240,correctLevel:QRCode.CorrectLevel.M}); }
+  box.style.background=_scQrStyle.colorLight||'#fff';
+  try{
+    new QRCode(box,{
+      text:link,width:240,height:240,
+      colorDark:_scQrStyle.colorDark||'#000000',
+      colorLight:_scQrStyle.colorLight||'#ffffff',
+      // Higher error-correction when a logo covers part of the code, so it still scans.
+      correctLevel:_scQrStyle.logo?QRCode.CorrectLevel.H:QRCode.CorrectLevel.M
+    });
+  }
   catch(e){ alert('Could not make a QR for that link: '+(e&&e.message?e.message:e)); return; }
   document.getElementById('scQrLink').textContent=link;
+  _scQrSyncControls();
   var dl=document.getElementById('scQrDownload');
   setTimeout(function(){
     var cv=box.querySelector('canvas');
-    if(cv){ try{ dl.href=cv.toDataURL('image/png'); dl.style.display=''; }catch(e){ dl.style.display='none'; } }
+    if(cv){
+      if(_scQrStyle.logo)_scQrDrawLogo(cv);
+      try{ dl.href=cv.toDataURL('image/png'); dl.style.display=''; }catch(e){ dl.style.display='none'; }
+    }
     else{ var im=box.querySelector('img'); if(im&&im.src){ dl.href=im.src; dl.style.display=''; } else { dl.style.display='none'; } }
   },60);
   document.getElementById('scQrModal').style.display='flex';
@@ -7897,6 +7962,30 @@ function scShowQR(link){
   if(cl)cl.addEventListener('click',function(){document.getElementById('scQrModal').style.display='none';});
   var md=document.getElementById('scQrModal');
   if(md)md.addEventListener('click',function(e){if(e.target===md)md.style.display='none';});
+  var cdark=document.getElementById('scQrColorDark'),clight=document.getElementById('scQrColorLight');
+  if(cdark)cdark.addEventListener('input',function(){_scQrStyle.colorDark=cdark.value;_scQrSaveStyle(_scQrStyle);if(_scQrLink)scShowQR(_scQrLink);});
+  if(clight)clight.addEventListener('input',function(){_scQrStyle.colorLight=clight.value;_scQrSaveStyle(_scQrStyle);if(_scQrLink)scShowQR(_scQrLink);});
+  var logoInput=document.getElementById('scQrLogoInput');
+  if(logoInput)logoInput.addEventListener('change',function(){
+    var f=logoInput.files&&logoInput.files[0];
+    if(!f)return;
+    if(f.size>1024*1024){alert('Please pick a smaller image (under 1MB).');logoInput.value='';return;}
+    var reader=new FileReader();
+    reader.onload=function(ev){
+      _scQrStyle.logo=ev.target.result;
+      _scQrSaveStyle(_scQrStyle);
+      if(_scQrLink)scShowQR(_scQrLink);
+    };
+    reader.readAsDataURL(f);
+  });
+  var reset=document.getElementById('scQrReset');
+  if(reset)reset.addEventListener('click',function(){
+    _scQrStyle={colorDark:'#000000',colorLight:'#ffffff',logo:null};
+    _scQrSaveStyle(_scQrStyle);
+    var logoInput2=document.getElementById('scQrLogoInput');if(logoInput2)logoInput2.value='';
+    _scQrSyncControls();
+    if(_scQrLink)scShowQR(_scQrLink);
+  });
 })();
 document.getElementById('devConvertNoteSave').addEventListener('click',function(){
   var res=document.getElementById('devConvertResult');
