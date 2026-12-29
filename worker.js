@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.9.36
+// SC6 Redirect Tracker Worker — v2.9.37
 // Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.36';
+const SC6_VERSION = '2.9.37';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -832,6 +832,28 @@ ${twPlayer}
     const cf        = request.cf || {};
     const ip        = request.headers.get('CF-Connecting-IP') || '?';
 
+    // ── Per-link network ban (checked FIRST, before anything is logged) ──
+    // Operator can block a network (keyed by its public IP) from using one
+    // specific link, from the Disables & maintenance panel — forever, or for
+    // a set duration (banned.until, an epoch-ms timestamp). Checked server-side
+    // here so it can't be bypassed from the client, and checked before any other
+    // work (rate-flagging, geo lookups, VPN check) so a banned visitor never gets
+    // logged and is turned away as fast as possible. One single fetch, short
+    // timeout — this must resolve in well under a second.
+    if (ip !== '?') {
+      const ipKey = ip.replace(/[.:]/g, '_');
+      try {
+        const banRes = await fetch(`${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/linkBans/${encodeURIComponent(resolvedId)}/${ipKey}.json`, { signal: AbortSignal.timeout(900) });
+        const banned = banRes.ok ? await banRes.json() : null;
+        if (banned && (!banned.until || banned.until > Date.now())) {
+          const banAttemptDetail = '🚫 Banned network tried a blocked link — Link: ' + resolvedId + ' | WS: ' + ws + ' | IP: ' + ip + ' | ' + (cf.city || '?') + ', ' + (cf.country || '?') + ' | ISP: ' + (cf.asOrganization || '?');
+          fireServerAlert('banned_ip_link_attempt', banAttemptDetail, ctx);
+          fireServerWebhooks('banned_ip_link_attempt', banAttemptDetail, { ip, linkId: resolvedId, ws, city: cf.city || '?', country: cf.country || '?' }, ctx);
+          return new Response('This link is no longer available on your network.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+        }
+      } catch (e) { /* ban lookup failing (timeout/offline) shouldn't break ordinary redirects */ }
+    }
+
     // ── Rate-based auto-flagging ──
     // Tracks hits per IP (across all links/workspaces) in a sliding window and
     // auto-flags — never auto-bans — an IP that bursts past the operator-set
@@ -870,25 +892,6 @@ ${twPlayer}
           }
         }
       } catch (e) { /* rate-tracking failures shouldn't break ordinary redirects */ }
-    }
-
-    // ── Per-link network ban ──
-    // Operator can block a network (keyed by its public IP) from using one
-    // specific link, from the Disables & maintenance panel — forever, or for
-    // a set duration (banned.until, an epoch-ms timestamp). Checked server-side
-    // here so it can't be bypassed from the client.
-    if (ip !== '?') {
-      const ipKey = ip.replace(/[.:]/g, '_');
-      try {
-        const banRes = await fetch(`${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/linkBans/${encodeURIComponent(resolvedId)}/${ipKey}.json`, { signal: AbortSignal.timeout(1500) });
-        const banned = banRes.ok ? await banRes.json() : null;
-        if (banned && (!banned.until || banned.until > Date.now())) {
-          const banAttemptDetail = '🚫 Banned network tried a blocked link — Link: ' + resolvedId + ' | WS: ' + ws + ' | IP: ' + ip + ' | ' + (cf.city || '?') + ', ' + (cf.country || '?') + ' | ISP: ' + (cf.asOrganization || '?');
-          fireServerAlert('banned_ip_link_attempt', banAttemptDetail, ctx);
-          fireServerWebhooks('banned_ip_link_attempt', banAttemptDetail, { ip, linkId: resolvedId, ws, city: cf.city || '?', country: cf.country || '?' }, ctx);
-          return new Response('This link is no longer available on your network.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
-        }
-      } catch (e) { /* ban lookup failing shouldn't break ordinary redirects */ }
     }
 
     let   country   = cf.country || '?';
