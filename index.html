@@ -335,6 +335,17 @@ section .sec-body{padding:14px 16px}
 .an-break-top span:last-child{color:#888;flex:0 0 auto}
 .an-break-track{height:5px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden}
 .an-break-fill{height:100%;background:linear-gradient(90deg,#f5c800,#ff9d00);border-radius:3px}
+/* ── Emergency lockdown alarm banner (home + dev-panel-access) ── */
+.sc6-lockdown{position:relative;overflow:hidden;margin-bottom:14px;border-radius:12px;padding:16px 14px;text-align:center;background-color:#1a0000;background-image:repeating-linear-gradient(135deg,rgba(255,0,0,.14) 0 14px,rgba(0,0,0,0) 14px 28px);background-size:200% 200%;border:2px solid #ff1a1a;animation:sc6LockdownFlash 1.1s ease-in-out infinite,sc6LockdownStripe 6s linear infinite}
+@keyframes sc6LockdownFlash{0%,100%{box-shadow:0 0 0 1px rgba(255,0,0,.25),0 0 22px rgba(255,0,0,.35);border-color:#ff1a1a;background-color:#1a0000}50%{box-shadow:0 0 0 2px rgba(255,50,50,.65),0 0 42px rgba(255,20,20,.8);border-color:#ff5555;background-color:#3a0000}}
+@keyframes sc6LockdownStripe{0%{background-position:0 0}100%{background-position:160px 0}}
+.sc6-lockdown-head{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px;color:#ff3333}
+.sc6-lockdown-head svg{flex-shrink:0;animation:sc6LockdownIcon 1.1s ease-in-out infinite}
+@keyframes sc6LockdownIcon{0%,100%{opacity:1}50%{opacity:.4}}
+.sc6-lockdown-title{font-size:.9rem;font-weight:900;letter-spacing:.16em;color:#fff;text-transform:uppercase;text-shadow:0 0 10px rgba(255,0,0,.85)}
+.sc6-lockdown-sub{font-size:.72rem;font-weight:700;color:#ffb3b3;letter-spacing:.03em;line-height:1.5;margin:0}
+.sc6-lockdown-reason{font-size:.72rem;color:#ffd9d9;line-height:1.5;margin:8px 0 0;padding:7px 9px;background:rgba(0,0,0,.32);border-radius:7px;border:1px solid rgba(255,0,0,.3)}
+.sc6-lockdown-time{font-size:.58rem;color:#ff8080;letter-spacing:.08em;margin-top:7px;text-transform:uppercase;font-weight:700}
 .an-livefeed{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-top:4px}
 .an-live-row{display:flex;align-items:center;gap:8px;font-size:.66rem;color:#aaa;padding:5px 7px;background:rgba(255,255,255,.03);border-radius:6px;border-left:2px solid transparent}
 .an-live-row.an-live-new{animation:anLiveFlash 1.8s ease-out}
@@ -1395,6 +1406,16 @@ document.addEventListener('DOMContentLoaded',function(){
 <div id="home" style="position:relative;overflow:hidden">
 <button onclick="location.reload()" title="Refresh" style="position:absolute;top:12px;right:14px;z-index:10;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:5px 9px;font-size:.75rem;color:rgba(255,255,255,.35);cursor:pointer;line-height:1;transition:background .2s,color .2s,border-color .2s" onmouseover="this.style.background='rgba(192,0,14,.1)';this.style.color='#ff3333';this.style.borderColor='rgba(192,0,14,.35)'" onmouseout="this.style.background='rgba(255,255,255,.04)';this.style.color='rgba(255,255,255,.35)';this.style.borderColor='rgba(255,255,255,.1)'">↺</button>
 <div id="homeScanBeam" aria-hidden="true"></div>
+  <div id="homeLockdownBanner" class="sc6-lockdown" style="display:none">
+    <div class="sc6-lockdown-head">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>
+      <span class="sc6-lockdown-title">Emergency Lockdown</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>
+    </div>
+    <p class="sc6-lockdown-sub">All links, the dev panel, and automatic trap generation are suspended until an operator stands this down.</p>
+    <p class="sc6-lockdown-reason" id="homeLockdownReason" style="display:none"></p>
+    <p class="sc6-lockdown-time" id="homeLockdownTime"></p>
+  </div>
   <div class="eye-wrap"><canvas id="eyeCv" width="380" height="210"></canvas></div>
   <div style="display:flex;flex-direction:column;align-items:center;gap:5px;margin-bottom:28px">
     <div class="sc6-title" style="font-size:2rem;font-weight:800;letter-spacing:.18em;color:#fff;text-shadow:0 0 20px rgba(255,255,255,.35),0 0 60px rgba(192,0,14,.2)">SC6</div>
@@ -1403,7 +1424,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.37</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.38</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -1482,6 +1503,16 @@ document.addEventListener('DOMContentLoaded',function(){
 <!-- ══════════ DEV PANEL ══════════ -->
 <div class="panel-view" id="devView">
   <button class="panel-back" id="devBack">‹ Back</button>
+  <div id="devLockdownBanner" class="sc6-lockdown" style="display:none">
+    <div class="sc6-lockdown-head">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>
+      <span class="sc6-lockdown-title">Emergency Lockdown</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>
+    </div>
+    <p class="sc6-lockdown-sub">The dev panel is locked and every section below is suspended until an operator stands this down.</p>
+    <p class="sc6-lockdown-reason" id="devLockdownReason" style="display:none"></p>
+    <p class="sc6-lockdown-time" id="devLockdownTime"></p>
+  </div>
   <div id="devMaintBanner" style="display:none;margin-bottom:12px;background:rgba(245,200,0,.1);border:1px solid rgba(245,200,0,.35);border-radius:10px;padding:12px 14px;text-align:center">
     <div style="display:flex;align-items:center;justify-content:center;gap:6px;color:#f5c800;margin-bottom:6px">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none"/></svg>
@@ -2909,7 +2940,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.37';
+var SC6_VERSION='2.9.38';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -3911,6 +3942,7 @@ document.getElementById('btnDev').addEventListener('click',function(){
   show('devView');
   loadDevAnnouncement();
   refreshDevGateLock();
+  if(typeof refreshLockdownBanners==='function')refreshLockdownBanners();
 });
 function refreshDevGateLock(){
   fetch(devLockedUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(raw){
@@ -5589,7 +5621,7 @@ function panicLockDownAll(reason){
     exLog('🚨 Emergency lockdown activated',r,'operator');
     if(typeof fireGlobalAlerts==='function')fireGlobalAlerts('panic_lockdown','operator','🚨 Emergency lockdown ACTIVATED — '+r,'operator');
     document.getElementById('panicReason').value='';
-    refreshPanic();refreshOpMaint();refreshOpLock();refreshDisables();
+    refreshPanic();refreshOpMaint();refreshOpLock();refreshDisables();if(typeof refreshLockdownBanners==='function')refreshLockdownBanners();
     if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();
     if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();
   }).catch(function(e){alert('Some lockdown steps may have failed — check each toggle: '+e.message);refreshPanic();});
@@ -5608,7 +5640,7 @@ function panicStandDown(){
   Promise.all(jobs).then(function(){
     exLog('✅ Emergency lockdown lifted','','operator');
     if(typeof fireGlobalAlerts==='function')fireGlobalAlerts('panic_lockdown','operator','✅ Emergency lockdown LIFTED','operator');
-    refreshPanic();refreshOpMaint();refreshOpLock();refreshDisables();
+    refreshPanic();refreshOpMaint();refreshOpLock();refreshDisables();if(typeof refreshLockdownBanners==='function')refreshLockdownBanners();
     if(typeof refreshOpTrapGenStatus==='function')refreshOpTrapGenStatus();
     if(typeof refreshOpTrapLinksStatus==='function')refreshOpTrapLinksStatus();
   }).catch(function(e){alert('Some restore steps may have failed — check each toggle: '+e.message);refreshPanic();});
@@ -5628,10 +5660,31 @@ document.getElementById('panicBtn').addEventListener('click',function(){
 });
 // ── Network bans (panels + per-link) ──
 function _banIpKey(ip){return ip.replace(/[.:]/g,'_');}
-function _fillMyIp(inputEl){
+function _fillMyIp(inputEl,btnEl){
   if(typeof _cfIp!=='function')return;
+  var orig=btnEl?btnEl.textContent:null;
+  if(btnEl){btnEl.disabled=true;btnEl.textContent='Looking up…';}
+  var finish=function(ip,note){
+    if(btnEl){btnEl.disabled=false;btnEl.textContent=orig;}
+    if(ip&&ip!=='?'){
+      inputEl.value=ip;
+    } else if(btnEl){
+      // Only alert on an explicit button press — the silent auto-fill when the
+      // view opens shouldn't pop a dialog every time.
+      alert("Couldn't detect your IP automatically. Your network or browser (an ad-blocker/VPN extension, or a network-level block) may be stopping the lookup — type the IP in manually instead.");
+    }
+  };
   _cfIp(function(ip){
-    if(ip&&ip!=='?')inputEl.value=ip;
+    if(ip&&ip!=='?'){finish(ip);return;}
+    // Our own Worker's /geo didn't answer (blocked, offline, etc) — fall back to
+    // an independent public IP lookup so the field still gets filled. Flagged as
+    // a fallback since it isn't guaranteed to match what Cloudflare itself sees
+    // for this visitor (see note above on _cfIp) — fine to pre-fill the field,
+    // but worth a second look before relying on it to actually place a ban.
+    fetch('https://api.ipify.org?format=json',{cache:'no-store'})
+      .then(function(r){return r.ok?r.json():null;})
+      .then(function(j){finish(j&&j.ip?j.ip:'?');})
+      .catch(function(){finish('?');});
   });
 }
 // Friendly "time left" label for a ban's `until` timestamp (ms epoch). null/falsy = permanent.
@@ -5706,7 +5759,7 @@ function refreshOpLinkBans(){
     });
   });
 }
-document.getElementById('opPanelBanUseMine').addEventListener('click',function(){_fillMyIp(document.getElementById('opPanelBanIp'));});
+document.getElementById('opPanelBanUseMine').addEventListener('click',function(){_fillMyIp(document.getElementById('opPanelBanIp'),this);});
 document.getElementById('opPanelBanAdd').addEventListener('click',function(){
   var ipEl=document.getElementById('opPanelBanIp');
   var ip=(ipEl.value||'').trim();
@@ -5720,7 +5773,7 @@ document.getElementById('opPanelBanAdd').addEventListener('click',function(){
     refreshOpPanelBans();
   });
 });
-document.getElementById('opLinkBanUseMine').addEventListener('click',function(){_fillMyIp(document.getElementById('opLinkBanIp'));});
+document.getElementById('opLinkBanUseMine').addEventListener('click',function(){_fillMyIp(document.getElementById('opLinkBanIp'),this);});
 document.getElementById('opLinkBanAdd').addEventListener('click',function(){
   var idEl=document.getElementById('opLinkBanId'),ipEl=document.getElementById('opLinkBanIp');
   var linkId=(idEl.value||'').trim(),ip=(ipEl.value||'').trim();
@@ -6194,18 +6247,56 @@ function checkDevUpdates(code){
 }
 
 // ── Dev side: maintenance banner and grayed-out disabled sections ──
-function applyDevControls(){
-  fetch(fbUrl('_sc6/maintenance')).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(m){
-    var bar=document.getElementById('devMaintBanner');
-    if(!bar)return;
-    if(m&&m.on){
-      bar.style.display='block';
-      var reasonLine=document.getElementById('devMaintReasonLine');
-      if(m.reason){reasonLine.textContent=m.reason;reasonLine.style.display='block';}
-      else{reasonLine.style.display='none';}
+// Emergency-lockdown alarm banner (home screen + dev-panel access screen).
+// Reads the same _sc6/panicMode flag the panic button itself writes — no new
+// backend state needed. While it's active, this is the ONLY banner shown in
+// either spot: it takes over from (and hides) the plain maintenance banner,
+// which would otherwise also be showing since the panic button turns
+// maintenance on too. Dev panel access is locked separately already (panic
+// sets _sc6/devLocked, which the existing dev-gate code enforces on its own).
+// Takes the already-fetched _sc6/panicMode value so callers that need both it
+// and _sc6/maintenance (applyDevControls) only make one request for it.
+function _applyLockdownBanners(p){
+  var active=!!(p&&p.active);
+  var home=document.getElementById('homeLockdownBanner');
+  var dev=document.getElementById('devLockdownBanner');
+  [[home,'homeLockdownReason','homeLockdownTime'],[dev,'devLockdownReason','devLockdownTime']].forEach(function(t){
+    var el=t[0];if(!el)return;
+    if(active){
+      el.style.display='block';
+      var reasonEl=document.getElementById(t[1]);
+      if(reasonEl){
+        if(p.reason){reasonEl.textContent=p.reason;reasonEl.style.display='block';}
+        else{reasonEl.style.display='none';}
+      }
+      var timeEl=document.getElementById(t[2]);
+      if(timeEl)timeEl.textContent=p.at?('Since '+new Date(p.at).toLocaleString()):'';
     } else {
-      bar.style.display='none';
+      el.style.display='none';
     }
+  });
+  return active;
+}
+function refreshLockdownBanners(){
+  fetch(panicUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(_applyLockdownBanners);
+}
+function applyDevControls(){
+  fetch(panicUrl()).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(p){
+    var lockdownActive=_applyLockdownBanners(p);
+    fetch(fbUrl('_sc6/maintenance')).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(m){
+      var bar=document.getElementById('devMaintBanner');
+      if(!bar)return;
+      // The lockdown banner replaces the plain maintenance banner entirely while active.
+      if(lockdownActive){bar.style.display='none';return;}
+      if(m&&m.on){
+        bar.style.display='block';
+        var reasonLine=document.getElementById('devMaintReasonLine');
+        if(m.reason){reasonLine.textContent=m.reason;reasonLine.style.display='block';}
+        else{reasonLine.style.display='none';}
+      } else {
+        bar.style.display='none';
+      }
+    });
   });
   var LIMITED_TARGETS={trapLinks:'devTrapControlsRow'};
   document.querySelectorAll('#devView section').forEach(function(sec){
