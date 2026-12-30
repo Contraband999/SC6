@@ -1828,7 +1828,7 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
     <p class="note" style="margin:0 0 8px">Shown full-screen to devs who haven't seen them since their last visit. Keep this free of sensitive details.</p>
     <div id="opUpdatesList"></div>
     <div class="dis-controls" style="margin-top:8px">
-      <input type="text" id="opUpdateNew" maxlength="200" placeholder="New update text…" class="dis-input">
+      <textarea id="opUpdateNew" maxlength="500" rows="7" placeholder="New update…" class="dis-input" style="resize:vertical;min-height:132px;font-family:inherit;line-height:1.5;white-space:pre-wrap"></textarea>
       <button class="btn-sm" id="opUpdateAdd">Add</button>
       <button class="btn-sm danger" id="opUpdateDeleteAll">Delete all</button>
     </div>
@@ -2944,7 +2944,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.40';
+var SC6_VERSION='2.9.41';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -6214,7 +6214,7 @@ function refreshOpUpdates(){
       var row=document.createElement('div');
       row.style.cssText='display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06);min-width:0';
       var txt=document.createElement('div');
-      txt.style.cssText='flex:1;font-size:.72rem;color:#ccc;line-height:1.5;overflow-wrap:anywhere;min-width:0';
+      txt.style.cssText='flex:1;font-size:.72rem;color:#ccc;line-height:1.5;overflow-wrap:anywhere;min-width:0;white-space:pre-line';
       txt.textContent=u.text;
       var del=document.createElement('button');
       del.className='btn-sm danger';
@@ -6228,12 +6228,14 @@ function refreshOpUpdates(){
     });
   });
 }
+var UPDATE_TEMPLATE='UPDATE !!\n\nhewwo everyone, lil update regarding [subject]:\n\n[insert update here]\n\nhope everyone\'s doing oki, more soon !!\n\n\u2014 [name]';
+(function(){var u=document.getElementById('opUpdateNew');if(u&&!u.value.trim())u.value=UPDATE_TEMPLATE;})();
 document.getElementById('opUpdateAdd').addEventListener('click',function(){
   var inp=document.getElementById('opUpdateNew');
-  var txt=(inp.value||'').trim().slice(0,200);
-  if(!txt)return;
+  var txt=(inp.value||'').trim().slice(0,500);
+  if(!txt||txt===UPDATE_TEMPLATE.trim()){alert('Fill in the template before adding.');return;}
   syncFetch(updatesUrl(),{method:'POST',body:JSON.stringify({text:txt,at:new Date().toISOString()})})
-    .then(function(){exLog('Update added',txt.slice(0,80),'operator',true);inp.value='';refreshOpUpdates();})
+    .then(function(){exLog('Update added',txt.slice(0,80),'operator',true);inp.value=UPDATE_TEMPLATE;refreshOpUpdates();})
     .catch(function(e){alert('Failed: '+e.message);});
 });
 document.getElementById('opUpdateDeleteAll').addEventListener('click',function(){
@@ -6260,7 +6262,7 @@ function checkDevUpdates(code){
       var li=document.createElement('li');
       li.style.cssText='background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:10px 12px';
       var p=document.createElement('div');
-      p.style.cssText='font-size:.8rem;color:#ddd;line-height:1.55;overflow-wrap:anywhere';
+      p.style.cssText='font-size:.8rem;color:#ddd;line-height:1.55;overflow-wrap:anywhere;white-space:pre-line';
       p.textContent=u.text;
       var t=document.createElement('div');
       t.style.cssText='font-size:.62rem;color:#666;margin-top:5px';
