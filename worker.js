@@ -1,7 +1,7 @@
-// SC6 Redirect Tracker Worker — v2.9.39
+// SC6 Redirect Tracker Worker — v2.9.40
 // Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.39';
+const SC6_VERSION = '2.9.40';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -456,6 +456,19 @@ async function writeExecLog(entry) {
   } catch(e) {}
 }
 
+// Normalizes an IP string before it's turned into a Firebase ban key, so a
+// ban stored from one representation of an address still matches a hit
+// recorded under another. Currently folds an IPv4-mapped IPv6 address
+// ("::ffff:1.2.3.4") down to plain IPv4, and trims/lower-cases defensively.
+// index.html's _banIpKey must apply the exact same normalization before
+// writing a ban, or the two will disagree on what key an address maps to.
+function _normIp(ip) {
+  ip = (ip || '').trim();
+  const m = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  if (m) ip = m[1];
+  return ip.toLowerCase();
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -834,16 +847,29 @@ ${twPlayer}
 
     // ── Per-link network ban (checked FIRST, before anything is logged) ──
     // Operator can block a network (keyed by its public IP) from using one
-    // specific link, from the Disables & maintenance panel — forever, or for
-    // a set duration (banned.until, an epoch-ms timestamp). Checked server-side
-    // here so it can't be bypassed from the client, and checked before any other
-    // work (rate-flagging, geo lookups, VPN check) so a banned visitor never gets
-    // logged and is turned away as fast as possible. One single fetch, short
-    // timeout — this must resolve in well under a second.
+    // specific link, from Network bans — forever, or for a set duration
+    // (banned.until, an epoch-ms timestamp). Checked server-side here so it
+    // can't be bypassed from the client, and checked before any other work
+    // (rate-flagging, geo lookups, VPN check) so a banned visitor never gets
+    // logged and is turned away fast.
+    //
+    // Two defensive fixes after the ban not actually blocking anyone in
+    // practice: (1) a 900ms budget was tight enough for an ordinary
+    // Firebase-latency blip to abort the fetch and silently fail OPEN (the
+    // catch below used to swallow it with zero trace, so a visitor would
+    // just sail through and get logged like normal — exactly what was
+    // reported). Loosened to 1400ms, still well inside "under a second and
+    // a half". (2) Some networks present the same address two different
+    // ways (e.g. an IPv4-mapped IPv6 form, "::ffff:1.2.3.4", vs the plain
+    // IPv4 that got banned) — _normIp collapses that so a stored ban still
+    // matches. When the lookup itself fails, that failure is now written to
+    // the exec log (visible in the Live Feed) instead of disappearing, so a
+    // repeat of this exact bug shows up as a concrete, chaseable entry
+    // instead of just "nothing happened".
     if (ip !== '?') {
-      const ipKey = ip.replace(/[.:]/g, '_');
+      const ipKey = _normIp(ip).replace(/[.:]/g, '_');
       try {
-        const banRes = await fetch(`${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/linkBans/${encodeURIComponent(resolvedId)}/${ipKey}.json`, { signal: AbortSignal.timeout(900) });
+        const banRes = await fetch(`${FIREBASE}/_sc6/workspaces/${encodeURIComponent(ws)}/linkBans/${encodeURIComponent(resolvedId)}/${ipKey}.json`, { signal: AbortSignal.timeout(1400) });
         const banned = banRes.ok ? await banRes.json() : null;
         if (banned && (!banned.until || banned.until > Date.now())) {
           const banAttemptDetail = '🚫 Banned network tried a blocked link — Link: ' + resolvedId + ' | WS: ' + ws + ' | IP: ' + ip + ' | ' + (cf.city || '?') + ', ' + (cf.country || '?') + ' | ISP: ' + (cf.asOrganization || '?');
@@ -851,7 +877,17 @@ ${twPlayer}
           fireServerWebhooks('banned_ip_link_attempt', banAttemptDetail, { ip, linkId: resolvedId, ws, city: cf.city || '?', country: cf.country || '?' }, ctx);
           return new Response('This link is no longer available on your network.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
         }
-      } catch (e) { /* ban lookup failing (timeout/offline) shouldn't break ordinary redirects */ }
+      } catch (e) {
+        // Ban lookup failing (timeout/offline) shouldn't break ordinary redirects,
+        // but it should no longer vanish without a trace — log it so a repeat of
+        // this exact failure mode is visible and chaseable instead of silent.
+        ctx.waitUntil(writeExecLog({
+          time: new Date().toISOString(), t: new Date().toISOString(),
+          action: '⚠️ Link ban check failed — treated as not banned',
+          detail: 'Link: ' + resolvedId + ' | WS: ' + ws + ' | IP: ' + ip + ' | ' + String((e && e.message) || e),
+          who: 'system', tag: '?'
+        }));
+      }
     }
 
     // ── Rate-based auto-flagging ──
