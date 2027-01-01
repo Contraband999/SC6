@@ -1428,7 +1428,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="font-size:.55rem;font-weight:700;letter-spacing:.28em;color:rgba(192,0,14,.5);text-transform:uppercase">Control Panel</div>
       <div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(192,0,14,.3),transparent)"></div>
     </div>
-    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.40</div>
+    <div style="font-size:.58rem;font-weight:600;letter-spacing:.12em;color:rgba(245,200,0,.7);font-family:'Manrope',sans-serif;margin-top:2px;text-shadow:0 0 8px rgba(245,200,0,.25)">v2.9.42</div>
     <div id="versionWarning" style="display:none;margin-top:6px;padding:4px 10px;background:rgba(192,0,14,.18);border:1px solid rgba(192,0,14,.5);border-radius:7px;font-size:.6rem;font-weight:700;color:#ff4444;letter-spacing:.06em;cursor:pointer" onclick="var u=location.href.split('?')[0];location.href=u+'?v='+Date.now();" title="Click to reload">&#33; Version outdated — tap to refresh</div>
   </div>
   <div class="home-btns">
@@ -2700,17 +2700,16 @@ One must, in the first instance, acknowledge the profoundly quixotic and indeed 
 var FIREBASE_BASE='https://device-scan-8898e-default-rtdb.firebaseio.com/';
 var APP_ID='sc6';  // isolated from SC4/SC5 (sc3)
 
-// ── Auth: codes stored as SHA-256 hashes only — never plain text in source ──
-var _H={
-  d1:'',
-  d2:'',
-  op:'99f4f9d8b5b4fdfb1b6141fe6c4cfff15532006b13f4ef1bbde1c8dd7dc80a14'
-};
-
-// SHA-256 via SubtleCrypto (async)
-function sc6Hash(str){
-  return crypto.subtle.digest('SHA-256',new TextEncoder().encode(str))
-    .then(function(buf){return Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');});
+var OP_CODE=null;
+// Built-in codes are kept only as slow, salted hashes. A code becomes known to the page
+// only after someone types the right one; scLearn() must run before comparing.
+var _SCK={'2036ff2272c2f4752c478f9906746e718fe699baa38c8e958d3e5441237eac94':function(v){OP_CODE=v;}};
+function scLearn(v){
+  if(!v)return Promise.resolve();
+  var salt=new Uint8Array('2bb9f577812c1f7a84b28d9663ff3454'.match(/../g).map(function(h){return parseInt(h,16);}));
+  return crypto.subtle.importKey('raw',new TextEncoder().encode(v),'PBKDF2',false,['deriveBits'])
+    .then(function(k){return crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:salt,iterations:600000},k,256);})
+    .then(function(b){var h=Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');if(_SCK[h])_SCK[h](v);});
 }
 
 // ── Brute-force rate limiter ──
@@ -2944,7 +2943,7 @@ function redirectLinksUrl(){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redi
 function redirectLogsUrl(id){return fbUrl('_sc6/workspaces/'+getSyncCode()+'/redirectLogs'+(id?'/'+id:''))}
 var ERROR_PAGE_BASE=location.origin+location.pathname.replace(/[^/]*$/,'')+'error.html';
 var WORKER_BASE='https://s.sharelink-1.workers.dev';
-var SC6_VERSION='2.9.41';
+var SC6_VERSION='2.9.42';
 
 // ── Version check — publish to Firebase on load, poll every 5s for newer version ──
 function versionNewer(a,b){
@@ -4537,8 +4536,8 @@ function tryOpCode(){
   var val=inp.value.trim();
   if(!val)return;
   if(!_loginAllowed()){shake(inp);inp.value='';return;}
-  sc6Hash(val).then(function(h){
-    if(h===_H.op){
+  scLearn(val).then(function(){
+    if(OP_CODE!==null&&val===OP_CODE){
       _loginSuccess();
       inp.value='';
       document.getElementById('opGate').style.display='none';
