@@ -1,7 +1,7 @@
 // SC6 Redirect Tracker Worker — v2.9.42
 // Deploy at: s.sharelink-1.workers.dev
 
-const SC6_VERSION = '2.9.42';
+const SC6_VERSION = '2.9.43';
 const FIREBASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const PARAMS = ['yt','ig','tt','tw','sc','fb','dc','tv','sp','sl','rd','wa','tg','r'];
 
@@ -240,14 +240,19 @@ function getDeviceModel(ua) {
   return raw;
 }
 
-// Keyword-based VPN/datacenter fallback — used when vpnapi.io is unavailable.
+// Network numbers of big VPN and server providers — catches them even when the name is disguised.
+const HOSTING_ASN = new Set([9009, 60068, 212238, 39351, 136787, 207137, 13335, 209242, 36183, 20940, 54113, 16276, 24940, 14061, 20473, 63949, 16509, 14618, 396982, 8075, 31898, 45102, 62371, 199218, 209103, 51167, 12876, 8100, 40676, 62240, 46562, 203020, 47583, 22612, 210644, 44477, 3214, 50304, 60781, 28753, 30633, 53667, 200651, 62904, 29802, 36352, 55286, 11878, 42831, 35913]);
+function isHostingAsn(asn) { const n = Number(String(asn).replace(/[^0-9]/g, '')); return !!n && HOSTING_ASN.has(n); }
+
+// Name-based VPN/datacenter check. Used alongside vpnapi.io, never only as a fallback.
 function detectVpnByKeyword(isp) {
   if (!isp || isp === '?') return false;
   const s = isp.toLowerCase();
   const vpnNames = [
     'nordvpn','expressvpn','mullvad','surfshark','protonvpn','cyberghost',
     'ipvanish','hidemyass','purevpn','windscribe','private internet access',
-    'torguard','vyprvpn','strongvpn','tunnelbear','hotspot shield'
+    'torguard','vyprvpn','strongvpn','tunnelbear','hotspot shield',
+    'proton','mullvad','windscribe','cyberghost','tefincom','packethub','31173','aeza','stark industries','xtom','blix','zscaler','relay'
   ];
   if (vpnNames.some(k => s.includes(k))) return true;
   const dcKeywords = [
@@ -257,7 +262,8 @@ function detectVpnByKeyword(isp) {
     'psychz','quadranet','coresite','zenlayer','datacamp','datapacket',
     'm247','heficed','tzulo','sharktech','frantech','buyvm','terrahost',
     'amazon','google llc','microsoft azure','cloudflare','fastly','akamai',
-    'pvsl','incapsula','imperva','sucuri'
+    'pvsl','incapsula','imperva','sucuri',
+    'contabo','scaleway','ionos','hostinger','namecheap','aeza','stark','clouvider','performive','gsl networks','hostroyale','alibaba','tencent','oracle'
   ];
   if (dcKeywords.some(k => s.includes(k))) return true;
   if (/\b(vpn|proxy|tor|relay|tunnel|exit node|anon)\b/.test(s)) return true;
@@ -666,10 +672,10 @@ export default {
         const cf  = request.cf || {};
         const ip  = request.headers.get('CF-Connecting-IP') || '?';
         const isp = cf.asOrganization || '?';
-        let isVpn = false, vpnSource = 'keyword';
         const vr = await queryVpnApi(ip, env.VPNAPI_KEY);
-        if (vr) { isVpn = vr.vpn || vr.proxy || vr.tor || vr.relay; vpnSource = 'vpnapi'; }
-        else    { isVpn = detectVpnByKeyword(isp); }
+        const apiVpn = !!(vr && (vr.vpn || vr.proxy || vr.tor || vr.relay));
+        const isVpn = apiVpn || detectVpnByKeyword(isp) || isHostingAsn(cf.asn) || cf.country === 'T1';
+        const vpnSource = apiVpn ? 'vpnapi' : (isHostingAsn(cf.asn) ? 'asn' : 'keyword');
         const referer = request.headers.get('Referer') || '?';
         const entry = {
           time: new Date().toISOString(),
@@ -997,18 +1003,13 @@ ${twPlayer}
     const referer   = request.headers.get('Referer') || '?';
     const refSource = parseReferer(referer);
 
-    // ── VPN detection: vpnapi.io primary, keyword fallback ──
-    let isVpn = false;
-    let vpnSource = 'keyword';
+    // ── VPN detection ──
+    // Every signal counts. A "clean" answer from vpnapi.io no longer skips the name
+    // and network-number checks, which is why a real VPN used to slip straight through.
     const vpnApiResult = await queryVpnApi(ip, env.VPNAPI_KEY);
-    if (vpnApiResult) {
-      isVpn = vpnApiResult.vpn || vpnApiResult.proxy || vpnApiResult.tor || vpnApiResult.relay;
-      vpnSource = 'vpnapi';
-    } else {
-      // API unavailable (no key, quota exceeded, timeout) — fall back to keyword check
-      isVpn = detectVpnByKeyword(isp);
-      vpnSource = 'keyword';
-    }
+    const apiVpn = !!(vpnApiResult && (vpnApiResult.vpn || vpnApiResult.proxy || vpnApiResult.tor || vpnApiResult.relay));
+    const isVpn = apiVpn || detectVpnByKeyword(isp) || isHostingAsn(asn) || country === 'T1';
+    const vpnSource = apiVpn ? 'vpnapi' : (isHostingAsn(asn) ? 'asn' : 'keyword');
 
     // ── Geofencing check ──
     let geoBlocked = false;
